@@ -1,6 +1,6 @@
 module "ecr" {
   source  = "terraform-aws-modules/ecr/aws"
-  version = "3.2.0"
+  version = "3.2.1"
 
   repository_name                 = "${var.name_prefix}-${var.environment}"
   repository_image_tag_mutability = var.ecr_image_tag_mutability

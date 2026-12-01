@@ -103,7 +103,7 @@ data "aws_iam_policy_document" "log_retention" {
 
 module "alb_logs_bucket" {
   source  = "terraform-aws-modules/s3-bucket/aws"
-  version = "5.17.0"
+  version = "5.18.0"
 
   create_bucket = var.enable_alb_access_logs
 
@@ -170,7 +170,7 @@ module "alb_logs_bucket" {
 # ALB log bucket in this account.
 module "alb_logs_access_bucket" {
   source  = "terraform-aws-modules/s3-bucket/aws"
-  version = "5.17.0"
+  version = "5.18.0"
 
   create_bucket = var.enable_alb_access_logs
 

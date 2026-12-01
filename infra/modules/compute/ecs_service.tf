@@ -1,6 +1,6 @@
 module "ecs_service" {
   source  = "terraform-aws-modules/ecs/aws//modules/service"
-  version = "7.6.1"
+  version = "7.7.0"
 
   # The service starts with the HTTPS listener: before it, nothing forwards to the target
   # group, and the app is served only over HTTPS. The task definition exists from the
