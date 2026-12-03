@@ -108,6 +108,31 @@ def test_near_miss_capability_suffix_is_drift_not_gap(tmp_path):
     assert near_misses == [("IDENTITY", "Governance and Enforcement", "Governance and Enforcement Capability")]
 
 
+def test_multi_pillar_mapping_resolves_by_its_first_pillar_only(tmp_path):
+    """A mapping resolves by (first pillar, function). Guidance under a later pillar does
+    not resolve it: that is a gap, so a checker that tried every pillar would hide it."""
+    mappings = _mapping(["DEVICES", "IDENTITY"], "Access Management")
+    guidance = _guidance("identity.access", "IDENTITY", "Access Management", "Access Management")
+    mp, gp = _write(tmp_path, mappings, guidance)
+    resolved, total, gaps, near_misses, _orphans = check_seed_sql.check_guidance_coverage(mp, gp)
+    assert (resolved, total) == (0, 1)
+    assert gaps == [("DEVICES", "Access Management")]
+    assert near_misses == []
+
+
+def test_near_miss_ignores_a_trailing_parenthetical(tmp_path):
+    """'Governance (draft)' is the 'Governance' group with an annotation: near-miss drift
+    to align, not an unauthored function."""
+    assert check_seed_sql.normalize_function("Governance (draft)") == "governance"
+    mappings = _mapping(["IDENTITY"], "Governance (draft)")
+    guidance = _guidance("identity.gov", "IDENTITY", "Governance", "Governance")
+    mp, gp = _write(tmp_path, mappings, guidance)
+    resolved, _total, gaps, near_misses, _orphans = check_seed_sql.check_guidance_coverage(mp, gp)
+    assert resolved == 0
+    assert gaps == []
+    assert near_misses == [("IDENTITY", "Governance (draft)", "Governance")]
+
+
 def test_ampersand_in_function_raises(tmp_path):
     mappings = _mapping(["IDENTITY"], "Access & Management")
     guidance = _guidance("identity.access", "IDENTITY", "Access Management", "Access Management")
@@ -158,16 +183,13 @@ def test_stripped_prose_has_no_hits(tmp_path):
 
 
 def test_all_four_glyphs_are_checked(tmp_path):
-    """Every baseline glyph is in the set, not just the LOW marker."""
-    d = _seed_file(
-        tmp_path,
-        "04-controls.sql",
-        "\U0001F13B a \U0001F13C b \U0001F137 c \U0001F145 d\n",
-    )
+    """Every baseline glyph is found, not just the LOW marker. The four are written out
+    here rather than read from BASELINE_BADGE_CHARS: compared with the constant, a glyph
+    dropped from it would drop out of the expectation too, and the test would still pass."""
+    glyphs = ["\U0001F13B", "\U0001F13C", "\U0001F137", "\U0001F145"]
+    d = _seed_file(tmp_path, "04-controls.sql", " x ".join(glyphs) + "\n")
     _files, hits = check_seed_sql.check_baseline_badges_stripped(d)
-    assert sorted(g for _p, g, _c, _s in hits) == sorted(
-        check_seed_sql.BASELINE_BADGE_CHARS
-    )
+    assert sorted(g for _p, g, _c, _s in hits) == sorted(glyphs)
 
 
 def test_every_sql_file_is_scanned_not_a_named_pair(tmp_path):
@@ -718,4 +740,35 @@ def test_main_fails_on_missing_guidance_and_runs_every_later_check(tmp_path):
     assert "numbered-list bleed" in result.stdout, result.stdout
     assert "discussion links" in result.stdout, result.stdout
     assert "guidance row integrity OK" not in result.stdout, result.stdout
+    assert "Traceback" not in result.stdout + result.stderr, result.stderr
+
+
+def test_main_fails_on_missing_guidance_alone(tmp_path):
+    """A missing 12 fails the run by itself. The case above also plants a 07 defect, which
+    would fail the run even if the missing 12 no longer did."""
+    files = {k: v for k, v in _CLEAN_SEED.items() if k != "12-ztmm-guidance-updated.sql"}
+    result = _run_checker(tmp_path, files)
+    assert result.returncode == 1, result.stdout
+    assert "12-ztmm-guidance-updated.sql not found" in result.stdout, result.stdout
+    assert "Traceback" not in result.stdout + result.stderr, result.stderr
+
+
+def test_main_reports_an_ampersand_and_runs_every_later_check(tmp_path):
+    """An '&' in a function name fails the run and names the function, and the checks after
+    the guidance coverage check still run: the guidance-integrity and 07 defects planted
+    here are reported in the same run."""
+    files = dict(_CLEAN_SEED)
+    files["09-zt-mappings.sql"] = _zt_sql([_zt_row(function="'Access & Management'")])
+    files["12-ztmm-guidance-updated.sql"] = (
+        _guidance("identity.access", "IDENTITY", "Access Management", "Access Management")
+        + _guidance("identity.access", "IDENTITY", "Identity Stores", "Identity Stores")
+    )
+    files["07-control-parameters.sql"] = "  ('param_x', 'review accounts 1. reauthorize'),\n"
+    result = _run_checker(tmp_path, files)
+    assert result.returncode == 1, result.stdout
+    assert "use 'and', not '&'" in result.stdout, result.stdout
+    assert "Access & Management" in result.stdout, result.stdout
+    assert "duplicate id 'identity.access'" in result.stdout, result.stdout
+    assert "numbered-list bleed" in result.stdout, result.stdout
+    assert "discussion links" in result.stdout, result.stdout
     assert "Traceback" not in result.stdout + result.stderr, result.stderr

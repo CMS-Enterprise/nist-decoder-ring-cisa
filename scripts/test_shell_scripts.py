@@ -377,6 +377,27 @@ def test_make_pre_push_scans_the_bases_before_the_code_checks(sandbox):
     assert positions == sorted(positions), out
 
 
+def test_make_set_version_writes_a_root_code_json_after_package_json(sandbox):
+    """Where the repository has a code.json at its root, set-version writes its version and its
+    two dates right after yarn's bump, reads the version back, and only then touches the tfvars.
+    The write sits behind a test for the file, so a tree without one skips it. make -n prints
+    the recipe in order without running it."""
+    result = _make(sandbox, "-n", "set-version", "VERSION=9.9.9", "ENV=dev")
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    guard = next(i for i, l in enumerate(lines) if "[ -f code.json ]" in l)
+    write = next(i for i, l in enumerate(lines) if "j.version='9.9.9'" in l and "writeFileSync('code.json'" in l)
+    order = [
+        next(i for i, l in enumerate(lines) if "yarn version 9.9.9" in l),
+        guard,
+        write,
+        next(i for i, l in enumerate(lines) if "require('./code.json').version" in l and '"9.9.9"' in l),
+        next(i for i, l in enumerate(lines) if 'container_image_tag = "v9.9.9"' in l and "sed" in l),
+    ]
+    assert order == sorted(order), result.stdout
+    assert "lastModified:now" in lines[write] and "metadataLastUpdated:now" in lines[write], lines[write]
+
+
 # --- check-environment.sh -----------------------------------------------------
 
 _DOCKER_COMPOSE_PS = r"""
@@ -805,6 +826,275 @@ def test_pre_commit_stops_the_commit_when_the_link_check_fails(hook_repo):
     result = _commit(top, env, _LINK_SOURCE, check=False)
     assert result.returncode != 0
     assert _git(top, env, "rev-parse", "HEAD").stdout == before
+
+
+# --- make _ecs-run-task: the one-off migrate and seed tasks ---------------------------
+#
+# terraform answers the two outputs the target reads, and aws answers run-task, the
+# status poll, the result read and the log fetch. sleep is stubbed, so the full wait
+# runs at once.
+
+_TF_OUTPUTS = r"""
+case "$*" in
+  "output -json private_subnet_ids") echo '["subnet-a","subnet-b"]' ;;
+  "output -raw ecs_security_group_id") echo sg-1 ;;
+  *) exit 1 ;;
+esac
+"""
+
+
+_PLACED = """echo '{"taskArn": "task/ztdr-dev/abc123", "failures": []}'"""
+
+
+def _aws_task(status="STOPPED", exit_code="0", launch=_PLACED):
+    return f"""
+case "$*" in
+  "ecs run-task"*) {launch} ;;
+  *"--output json"*) echo '{{"Status": "{status}", "ExitCode": {exit_code}}}' ;;
+  *"lastStatus"*) echo {status} ;;
+  "logs get-log-events"*) echo "log line" ;;
+  *) echo "unexpected aws $*" >&2; exit 97 ;;
+esac
+"""
+
+
+def _run_task(sandbox, aws_body, *make_args):
+    _stub(sandbox.bin, "terraform", _TF_OUTPUTS)
+    _stub(sandbox.bin, "aws", aws_body)
+    env = {k: v for k, v in os.environ.items() if k not in _SCRIPT_ENV}
+    env.update(PATH=f"{sandbox.bin}{os.pathsep}{os.environ['PATH']}", STUB_LOG=str(sandbox.log), STUB_DIR=str(sandbox.dir))
+    result = subprocess.run(
+        ["make", "-s", "-C", str(SCRIPTS.parent), "_ecs-run-task", "ENV=dev",
+         "FAMILY=ztdr-dev-migrate", "STREAM_PREFIX=migrate", "CONTAINER=migrate", *make_args],
+        env=env, capture_output=True, text=True,
+    )
+    aws = [c[1:] for c in _calls(sandbox.log) if c[0] == "aws"]
+    return result, aws
+
+
+def test_run_task_ends_at_once_when_the_task_does_not_start(sandbox):
+    """A refused run-task ends the target there, not after a wait on a task that has no ARN."""
+    result, aws = _run_task(sandbox, _aws_task(launch="echo 'AccessDeniedException' >&2; exit 254"))
+    assert result.returncode != 0, result.stdout
+    assert [c[:2] for c in aws] == [["ecs", "run-task"]], aws
+    assert not [c for c in _calls(sandbox.log) if c[0] == "sleep"]
+
+
+def test_run_task_ends_at_once_when_ecs_places_no_task(sandbox):
+    """run-task succeeds with no task and a failure when ECS cannot place one, so the
+    target names the failure and ends, rather than waiting on an ARN of None."""
+    nothing = """echo '{"taskArn": null, "failures": [{"arn": "arn:aws:ecs:us-east-1::task-definition/ztdr-dev-migrate", "reason": "RESOURCE:ENI"}]}'"""
+    result, aws = _run_task(sandbox, _aws_task(launch=nothing))
+    assert result.returncode != 0, result.stdout
+    assert "ECS placed no ztdr-dev-migrate task" in result.stdout and "RESOURCE:ENI" in result.stdout, result.stdout
+    assert [c[:2] for c in aws] == [["ecs", "run-task"]], aws
+    assert not [c for c in _calls(sandbox.log) if c[0] == "sleep"]
+
+
+def test_run_task_reports_a_clean_exit_from_one_result_read(sandbox):
+    result, aws = _run_task(sandbox, _aws_task())
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "✅ ztdr-dev-migrate exited 0" in result.stdout
+    # One status poll that sees STOPPED, then one read for the result and the exit code.
+    assert [c[:2] for c in aws].count(["ecs", "describe-tasks"]) == 2, aws
+
+
+def test_run_task_fails_on_the_named_containers_nonzero_exit(sandbox):
+    result, _ = _run_task(sandbox, _aws_task(exit_code="1"))
+    assert result.returncode != 0
+    assert "ztdr-dev-migrate exited 1" in result.stdout
+
+
+def test_run_task_leaves_a_task_running_when_the_wait_ends(sandbox):
+    """Stopping a migration partway blocks the next one, so the target reports and exits,
+    and says how to check on the task and stop it, rather than stopping it."""
+    result, aws = _run_task(sandbox, _aws_task(status="RUNNING"))
+    assert result.returncode != 0
+    assert "may still be running" in result.stdout and "Do not start another" in result.stdout
+    assert "aws ecs stop-task --cluster ztdr-dev --task task/ztdr-dev/abc123" in result.stdout
+    assert not [c for c in aws if c[:2] == ["ecs", "stop-task"]], aws
+    assert [c[:2] for c in aws].count(["ecs", "describe-tasks"]) == 91, aws
+
+
+# --- what the ECS waits say while they wait ------------------------------------------
+#
+# Each poll's answer comes from a list the stub walks one entry per call, staying on the
+# last, so a test sets out the states a task or a rollout passes through.
+
+def _sequence(name, entries):
+    """Shell that prints the next of `entries` on each call, counting calls in $STUB_DIR/<name>."""
+    items = " ".join(f"'{e}'" for e in entries)
+    return (
+        f'n=$(cat "$STUB_DIR/{name}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$STUB_DIR/{name}"; '
+        f'i=0; for e in {items}; do i=$((i+1)); out=$e; [ $i -eq $n ] && break; done; printf "%b\\n" "$out"'
+    )
+
+
+def _aws_task_through(statuses):
+    return f"""
+case "$*" in
+  "ecs run-task"*) {_PLACED} ;;
+  *"--output json"*) echo '{{"Status": "STOPPED", "ExitCode": 0}}' ;;
+  *"lastStatus"*) {_sequence("polls", statuses)} ;;
+  "logs get-log-events"*) echo "log line" ;;
+  *) echo "unexpected aws $*" >&2; exit 97 ;;
+esac
+"""
+
+
+_STATUS_LINE = r"^\s+\d+m\d\ds  {}$"
+
+
+def _status_lines(stdout, status):
+    return [l for l in stdout.splitlines() if re.match(_STATUS_LINE.format(re.escape(status)), l)]
+
+
+def test_run_task_prints_each_status_change_with_the_time_taken(sandbox):
+    """A line per change of status, with the elapsed time, instead of a dot per poll."""
+    result, _ = _run_task(sandbox, _aws_task_through(
+        ["PROVISIONING", "PROVISIONING", "PENDING", "RUNNING", "RUNNING", "RUNNING", "DEPROVISIONING", "STOPPED"]))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "gives up after about 15m" in result.stdout, result.stdout
+    for status in ("PROVISIONING", "PENDING", "RUNNING", "DEPROVISIONING", "STOPPED"):
+        assert len(_status_lines(result.stdout, status)) == 1, (status, result.stdout)
+    order = [l.split()[-1] for l in result.stdout.splitlines() if re.match(r"^\s+\d+m\d\ds  [A-Z]+$", l)]
+    assert order == ["PROVISIONING", "PENDING", "RUNNING", "DEPROVISIONING", "STOPPED"], result.stdout
+    assert not re.search(r"^\.+$", result.stdout, re.M), "no line of a dot per poll"
+
+
+def test_run_task_prints_every_poll_with_verbose(sandbox):
+    result, _ = _run_task(sandbox, _aws_task_through(["PENDING", "PENDING", "PENDING", "STOPPED"]), "VERBOSE=1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert len(_status_lines(result.stdout, "PENDING")) == 3, result.stdout
+
+
+def test_run_task_that_never_starts_reports_its_last_status_at_the_limit(sandbox):
+    """A task stuck short of RUNNING reports it once, then at the limit says how long it
+    waited and the status it was stuck at."""
+    result, aws = _run_task(sandbox, _aws_task_through(["PROVISIONING", "PENDING"]))
+    assert result.returncode != 0, result.stdout
+    assert len(_status_lines(result.stdout, "PENDING")) == 1, result.stdout
+    assert "has not stopped after about 15 minutes (last status: PENDING)" in result.stdout, result.stdout
+    # A warning about 2 minutes and about 1 minute before the limit, each once.
+    assert result.stdout.count("about 2m left") == 1 and result.stdout.count("about 1m left") == 1, result.stdout
+    assert result.stdout.index("about 2m left") < result.stdout.index("about 1m left") < result.stdout.index("has not stopped"), result.stdout
+    assert [c[:2] for c in aws].count(["ecs", "describe-tasks"]) == 91, aws
+
+
+def _deployments(*rows):
+    """describe-services rows as the target reads them: status, rolloutState, running, desired, pending."""
+    return "\\n".join("\\t".join(str(v) for v in row) for row in rows)
+
+
+_SETTLED = _deployments(("PRIMARY", "COMPLETED", 1, 1, 0))
+
+
+def _aws_service(states):
+    return f"""
+case "$*" in
+  "ecs update-service"*) echo '{{"Status": "ACTIVE", "DesiredCount": 1, "RunningCount": 1}}' ;;
+  "ecs describe-services"*) {_sequence("services", states)} ;;
+  *) echo "unexpected aws $*" >&2; exit 97 ;;
+esac
+"""
+
+
+def _redeploy(sandbox, aws_body, *make_args):
+    _stub(sandbox.bin, "aws", aws_body)
+    env = {k: v for k, v in os.environ.items() if k not in _SCRIPT_ENV}
+    env.update(PATH=f"{sandbox.bin}{os.pathsep}{os.environ['PATH']}", STUB_LOG=str(sandbox.log), STUB_DIR=str(sandbox.dir))
+    result = subprocess.run(
+        ["make", "-s", "-C", str(SCRIPTS.parent), "ecs-redeploy", "ENV=dev", *make_args],
+        env=env, capture_output=True, text=True,
+    )
+    aws = [c[1:] for c in _calls(sandbox.log) if c[0] == "aws"]
+    return result, aws
+
+
+def test_redeploy_reports_the_rollout_until_it_settles(sandbox):
+    """The new deployment's counts and rollout state, and the old one while it drains, one
+    line per change, then the success line."""
+    states = [
+        _deployments(("PRIMARY", "IN_PROGRESS", 0, 1, 1), ("ACTIVE", "COMPLETED", 1, 1, 0)),
+        _deployments(("PRIMARY", "IN_PROGRESS", 0, 1, 1), ("ACTIVE", "COMPLETED", 1, 1, 0)),
+        _deployments(("PRIMARY", "IN_PROGRESS", 1, 1, 0), ("ACTIVE", "COMPLETED", 1, 0, 0)),
+        _SETTLED,
+    ]
+    result, aws = _redeploy(sandbox, _aws_service(states))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "gives up after about 10m" in result.stdout, result.stdout
+    progress = [l.strip() for l in result.stdout.splitlines() if re.match(r"^\s+\d+m\d\ds  new:", l)]
+    assert [l.split("  ", 1)[1] for l in progress] == [
+        "new: 0 of 1 running, 1 pending (IN_PROGRESS); old: 1 running",
+        "new: 1 of 1 running, 0 pending (IN_PROGRESS); old: 1 running",
+        "new: 1 of 1 running, 0 pending (COMPLETED)",
+    ], result.stdout
+    assert "✅ ztdr-dev-app stable on the new deployment" in result.stdout, result.stdout
+    assert [c[:2] for c in aws].count(["ecs", "describe-services"]) == 4, aws
+
+
+def test_redeploy_that_never_settles_fails_and_names_what_had_not_finished(sandbox):
+    """At the limit the target fails, and says what was still unfinished, rather than
+    reporting the service stable."""
+    stuck = _deployments(("PRIMARY", "IN_PROGRESS", 0, 1, 1), ("ACTIVE", "COMPLETED", 1, 1, 0))
+    result, aws = _redeploy(sandbox, _aws_service([stuck]))
+    assert result.returncode != 0, result.stdout
+    assert "✅" not in result.stdout, result.stdout
+    assert "ztdr-dev-app did not stabilize within about 10 minutes" in result.stdout, result.stdout
+    assert result.stdout.count("about 2m left") == 1 and result.stdout.count("about 1m left") == 1, result.stdout
+    assert "new: 0 of 1 running, 1 pending (IN_PROGRESS); old: 1 running" in result.stdout.split("did not stabilize")[-1], result.stdout
+    assert [c[:2] for c in aws].count(["ecs", "describe-services"]) == 40, aws
+
+
+def test_redeploy_waits_while_one_deployment_is_still_in_progress(sandbox):
+    """One deployment with every task running is not settled while ECS still reports the
+    rollout IN_PROGRESS; the wait goes on until it is COMPLETED."""
+    in_progress = _deployments(("PRIMARY", "IN_PROGRESS", 1, 1, 0))
+    result, aws = _redeploy(sandbox, _aws_service([in_progress, in_progress, _SETTLED]))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [c[:2] for c in aws].count(["ecs", "describe-services"]) == 3, aws
+    assert "new: 1 of 1 running, 0 pending (IN_PROGRESS)" in result.stdout, result.stdout
+    assert "new: 1 of 1 running, 0 pending (COMPLETED)" in result.stdout, result.stdout
+
+
+def test_redeploy_settles_a_service_that_reports_no_rollout_state(sandbox):
+    """A service behind a Classic Load Balancer reports no rolloutState (the CLI prints
+    None); one deployment with every task running is settled."""
+    result, aws = _redeploy(sandbox, _aws_service([_deployments(("PRIMARY", "None", 1, 1, 0))]))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [c[:2] for c in aws].count(["ecs", "describe-services"]) == 1, aws
+
+
+def test_redeploy_stops_at_once_on_a_failed_rollout(sandbox):
+    failed = _deployments(("PRIMARY", "FAILED", 0, 1, 0), ("ACTIVE", "COMPLETED", 1, 1, 0))
+    result, aws = _redeploy(sandbox, _aws_service([failed]))
+    assert result.returncode != 0, result.stdout
+    assert "rollout FAILED" in result.stdout, result.stdout
+    assert [c[:2] for c in aws].count(["ecs", "describe-services"]) == 1, aws
+
+
+def test_redeploy_fails_on_a_failed_deployment_that_is_being_rolled_back(sandbox):
+    """With the circuit breaker's rollback on, ECS marks the failed deployment FAILED and
+    starts a rollback as the new PRIMARY. The wait fails then, rather than waiting out the
+    rollback and calling the service stable on the deployment that failed."""
+    rolling_back = _deployments(("PRIMARY", "IN_PROGRESS", 0, 1, 1), ("ACTIVE", "FAILED", 0, 1, 0))
+    result, aws = _redeploy(sandbox, _aws_service([rolling_back, _SETTLED]))
+    assert result.returncode != 0, result.stdout
+    assert "rollout FAILED" in result.stdout and "✅" not in result.stdout, result.stdout
+    assert [c[:2] for c in aws].count(["ecs", "describe-services"]) == 1, aws
+
+
+def test_verbose_zero_is_off(sandbox):
+    result, _ = _run_task(sandbox, _aws_task_through(["PENDING", "PENDING", "PENDING", "STOPPED"]), "VERBOSE=0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert len(_status_lines(result.stdout, "PENDING")) == 1, result.stdout
+
+
+def test_redeploy_prints_every_poll_with_verbose(sandbox):
+    waiting = _deployments(("PRIMARY", "IN_PROGRESS", 0, 1, 1))
+    result, _ = _redeploy(sandbox, _aws_service([waiting, waiting, waiting, _SETTLED]), "VERBOSE=1")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sum("new: 0 of 1 running" in l for l in result.stdout.splitlines()) == 3, result.stdout
 
 
 # --- db-recover.sh -------------------------------------------------------------
@@ -1869,3 +2159,41 @@ def test_make_db_recover_passes_the_name_prefix():
     assert "NAME_PREFIX='acme-dr' scripts/db-recover.sh --env dev" in given, given
     exported = " ".join(_make_recover("ENV=dev", "LATEST=yes", env={"NAME_PREFIX": "acme-dr"}).stdout.split())
     assert "NAME_PREFIX='acme-dr' scripts/db-recover.sh" in exported, "as for every other target, the shell's value counts"
+
+
+# --- tool installs (frostfall, emberfall) -------------------------------------
+
+# Answers check-docker's two calls and the server architecture the installs read; any other
+# docker call is refused, as the sandbox's own stub refuses them all.
+_DOCKER_ARCH = r"""
+case "$1" in
+  --version) echo "Docker version 29.0.0" ;;
+  info) ;;
+  version) echo "${DOCKER_ARCH:-}" ;;
+  *) echo "unexpected call: docker $*" >&2; echo "docker $*" >> "$STUB_DIR/denied"; exit 97 ;;
+esac
+"""
+
+
+@pytest.mark.parametrize("tool", ["frostfall", "emberfall"])
+@pytest.mark.parametrize(
+    "arch,build", [("amd64", "x86_64"), ("x86_64", "x86_64"), ("arm64", "arm64"), ("aarch64", "arm64")]
+)
+def test_tool_install_takes_the_linux_build_for_dockers_architecture(sandbox, tool, arch, build):
+    """Docker names x86_64 amd64, so amd64 must reach the x86_64 build directly, not by a fallback."""
+    _stub(sandbox.bin, "docker", _DOCKER_ARCH)
+    result = _make(sandbox, "-n", f"_install-{tool}", DOCKER_ARCH=arch)
+    assert result.returncode == 0, result.stderr
+    assert f'asset="{tool}_Linux_{build}.tar.gz"' in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize("tool", ["frostfall", "emberfall"])
+@pytest.mark.parametrize("arch", ["s390x", "ppc64le"])
+def test_tool_install_stops_on_an_architecture_it_has_no_build_for(sandbox, tool, arch):
+    """The install names the architecture and stops before it fetches anything."""
+    _stub(sandbox.bin, "docker", _DOCKER_ARCH)
+    _stub(sandbox.bin, "curl", _DENY)
+    result = _make(sandbox, f"_install-{tool}", DOCKER_ARCH=arch)
+    assert result.returncode != 0
+    assert f"{tool} has no Linux build for Docker's architecture '{arch}'" in result.stdout + result.stderr
+    assert not any(call[0] == "curl" for call in _calls(sandbox.log))

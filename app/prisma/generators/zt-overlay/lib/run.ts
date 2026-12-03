@@ -11,7 +11,7 @@ import { join } from "node:path";
 import {
   assertExpectations,
   type Expectation,
-} from "../../catalog/expectations.js";
+} from "../../nist-catalog/expectations.js";
 import { toCsv } from "../../reference-links/lib/csv.js";
 import { parseCisaCsv, parseDropsCsv } from "./inputs.js";
 import {

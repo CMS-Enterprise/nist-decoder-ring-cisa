@@ -70,7 +70,7 @@ Three more are reached from these rather than opened from the cake: AC-13 from A
 
 **Open SR-04.** The base tab shows a teal banner, **ZT alignment available in enhancements — select a teal tab below**, and its own Zero Trust pane reads **CISA's Zero Trust control mapping does not map this control.** The Baselines row is all light: SR-04 is in no baseline. Its 10 catalog references span five sites. **Select SR-04(04):** one tuple, the Devices pillar's Asset and Supply Chain function at Advanced, designated **Supporting**, with its one Zero Trust reference chipped as its own.
 
-**Open IA-13.** Both panes say **CISA's Zero Trust control mapping does not map this control.**, with no reason given, because CISA's mapping gives none: Standard takes in what NIST and CISA publish and authors no mapping of its own. The catalog References pane reads **No reference links available**. **Select IA-13(03):** 3 references, every one chipped, **doi.org (3): 3 enhancement references**. An enhancement can cite what its base does not.
+**Open IA-13.** Both panes say **CISA's Zero Trust control mapping does not map this control.**, with no reason given, because CISA's mapping gives none: the Zero Trust Decoder Ring takes in what NIST and CISA publish and authors no mapping of its own. The catalog References pane reads **No reference links available**. **Select IA-13(03):** 3 references, every one chipped, **doi.org (3): 3 enhancement references**. An enhancement can cite what its base does not.
 
 ## 7. The withdrawn search, and where its chains end
 
@@ -81,12 +81,3 @@ Three more are reached from these rather than opened from the cake: AC-13 from A
 **Back on SA-12, select 15 withdrawn.** SA-12(01) was **moved to SR-05**, and SA-12(14) was **incorporated into SR-04(01) and SR-04(02)**; following the first opens SR-04 on its (01) tab. Every chain from a withdrawn control ends one step away, at a live control, a family or nothing, and the generator fails a run in which a successor is itself withdrawn.
 
 **Search "SC-19"** with the box still checked, and open it: **The catalog names no successor.** That is the third kind of end, stated rather than left blank.
-
-## How Decoder Ring Tailored differs
-
-Decoder Ring Tailored is a separate edition of this app, built over an agency's own tailored catalog. It runs the same modal with the same shared References module.
-
-- **Catalog References pane.** Tailored's catalog cites its references as text rather than as links, so its catalog pane is empty for now, with an explainer saying so. Its enhancement chips show in the Zero Trust pane only.
-- **Frequency.** Tailored's catalog publishes a review and an assessment frequency for every control, and its Zero Trust mapping carries its own; the row shows both side by side and marks where they disagree. Here the row reads NIST's own frequency parameters, and CISA's mapping publishes none to compare.
-- **Baselines.** Tailored's catalog has its own baseline set, including two that do not exist here, and no Privacy baseline.
-- **Withdrawn controls.** Tailored's catalog marks none withdrawn, so its modal shows no withdrawn tabs or successors.

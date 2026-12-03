@@ -24,7 +24,7 @@ vi.mock("../../../generated/prisma", () => ({
   },
 }));
 
-const URL = "postgresql://u:p@localhost:5439/zt_standard";
+const URL = "postgresql://u:p@localhost:5439/zt_nist";
 const globalForPrisma = globalThis as { prisma?: unknown };
 
 // db.ts builds or reuses its client when it is first imported, so each load

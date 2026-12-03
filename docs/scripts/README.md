@@ -23,7 +23,7 @@ exit behavior, gotchas).
 | `app/scripts/check-links.ts` | [check-links.md](./check-links.md) | ✅ documented |
 | `app/prisma/seed.ts` | [seed.md](./seed.md) | ✅ documented |
 | `app/prisma/seed-ecs.ts` | [seed-ecs.md](./seed-ecs.md) | ✅ documented |
-| `app/prisma/generators/catalog/generate-seed.ts` | [generate-nist-seed.md](./generate-nist-seed.md) | ✅ documented |
+| `app/prisma/generators/nist-catalog/generate-seed.ts` | [generate-nist-seed.md](./generate-nist-seed.md) | ✅ documented |
 | `app/prisma/generators/reference-links/retrieve.ts`, `build.ts` | [README in the folder](../../app/prisma/generators/reference-links/README.md); runbook [refresh-reference-links.md](../runbooks/refresh-reference-links.md) | ✅ documented |
 | `app/prisma/generators/zt-reference-links/retrieve.ts`, `build.ts` | [README in the folder](../../app/prisma/generators/zt-reference-links/README.md); the same runbook | ✅ documented |
 | `app/prisma/generators/zt-overlay/transform.ts`, `generate.ts` | [README in the folder](../../app/prisma/generators/zt-overlay/README.md) | ✅ documented |
@@ -33,3 +33,5 @@ exit behavior, gotchas).
 | `scripts/check-rds-bundle.py` | [check-rds-bundle.md](./check-rds-bundle.md) | ✅ documented |
 | `scripts/check-environment.sh` | [docker-environments.md](../architecture/docker-environments.md), which its header names | ✅ documented |
 | `scripts/db-recover.sh`, `db-recover-check.cjs` | [db-recover.md](./db-recover.md) | ✅ documented |
+| `scripts/dr-restore-test.sh` | [rds-snapshot-restore.md](../runbooks/rds-snapshot-restore.md), the restore-only drill, which its header names | ✅ documented |
+| `scripts/local-env.sh` | [local-env.md](./local-env.md) | ✅ documented |

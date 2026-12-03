@@ -6,8 +6,6 @@ SET client_min_messages = warning;
 TRUNCATE TABLE "Fips200Requirement" CASCADE;
 TRUNCATE TABLE "FipsImpactLevel" CASCADE;
 TRUNCATE TABLE "ControlLineage" CASCADE;
-TRUNCATE TABLE "NistControlExternalEntity" CASCADE;
-TRUNCATE TABLE "ExternalEntity" CASCADE;
 TRUNCATE TABLE "NistControlLink" CASCADE;
 TRUNCATE TABLE "ReferenceLink" CASCADE;
 TRUNCATE TABLE "NistLink" CASCADE;

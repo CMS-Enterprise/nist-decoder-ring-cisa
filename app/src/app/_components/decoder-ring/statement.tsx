@@ -9,7 +9,7 @@ import { formatPartLabel } from "~/lib/part-label";
  * It walks a control's part tree and its parameters and knows nothing about which
  * catalog it is rendering. Everything catalog-specific reaches it through a named slot
  * the composing product fills, which is the boundary that keeps catalogs apart: a
- * product that fills nothing cannot render another product's vocabulary,
+ * product that fills nothing cannot render another catalog's vocabulary,
  * because nothing was supplied rather than because a condition said no.
  *
  * This module must not import the badge module. `__tests__/statement-imports.test.ts`

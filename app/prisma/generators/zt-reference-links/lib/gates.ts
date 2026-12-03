@@ -7,7 +7,7 @@
  * resource to hold out, so nothing is allowed to be not seeded.
  */
 
-import type { Expectation } from "../../catalog/expectations.js";
+import type { Expectation } from "../../nist-catalog/expectations.js";
 import type {
   ControlReference,
   ReferenceResource,

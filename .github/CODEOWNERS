@@ -1,0 +1,5 @@
+# Code owners for nist-decoder-ring-cisa. GitHub requests a review from these owners on each pull request.
+# The upstream repository's CODEOWNERS is not exported; this file belongs to this repository alone.
+# The ispg-zero-trust team has admin access to this repository and authors each release.
+
+* @CMS-Enterprise/ispg-zero-trust

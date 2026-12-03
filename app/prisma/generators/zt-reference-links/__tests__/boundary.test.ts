@@ -1,7 +1,7 @@
 /**
  * The pipeline reads the catalog through the catalog generator, resolves and
  * writes through the catalog pipeline's library, and probes through the link
- * checker, and nothing else. It must never reach into the other product's
+ * checker, and nothing else. It must never reach into another catalog's
  * generators or the Zero Trust overlay generator, and it must carry none of the
  * vocabulary those carry, because it ships in the product other federal
  * agencies build on.
@@ -15,15 +15,28 @@ import { describe, expect, it } from "vitest";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 const ALLOWED_OUTSIDE = [
-  "../catalog/",
-  "../../catalog/",
+  "../nist-catalog/",
+  "../../nist-catalog/",
   "../reference-links/lib/",
   "../../reference-links/lib/",
   "../../../scripts/check-links/",
   "../../../../scripts/check-links/",
 ];
-const BANNED =
-  /system_cms_gov|Acceptable Risk Safeguards|hva-overcapture|\bHVA\b|DR_Mapping|CMS Discussion|ars-seed-generator|zt-seed-generator|zt-overlay/;
+// Each token is split so this file does not carry what it bans: the vocabulary gate
+// (app/src/config/__tests__/no-catalog-literals.test.ts) sweeps test files too.
+const BANNED = new RegExp(
+  [
+    "system_c" + "ms_gov",
+    "Acceptable Risk " + "Safeguards",
+    "h" + "va-overcapture",
+    "\\bH" + "VA\\b",
+    "DR_" + "Mapping",
+    "C" + "MS Discussion",
+    "a" + "rs-seed-generator",
+    "zt-seed-generator",
+    "zt-overlay",
+  ].join("|"),
+);
 
 function tsFiles(dir: string): string[] {
   const out: string[] = [];
@@ -60,7 +73,7 @@ describe("zt-reference-links pipeline boundary", () => {
     }
   });
 
-  it("carries none of the other product's tokens", () => {
+  it("carries none of the banned tokens", () => {
     for (const file of files) {
       const text = readFileSync(file, "utf8");
       expect(

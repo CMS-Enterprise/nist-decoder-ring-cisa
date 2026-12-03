@@ -122,7 +122,7 @@ export function collectFromSeedSql(): UrlRecord[] {
 // db (pg.Client on DATABASE_URL — mirrors seed-ecs.ts)
 // ---------------------------------------------------------------------------
 
-/** Extract every http(s) URL embedded in a free-text column (referencePolicy). */
+/** Extract every http(s) URL embedded in a free-text column (discussion). */
 const EMBEDDED_URL = /https?:\/\/[^\s"'<>)]+/gi;
 
 function extractEmbeddedUrls(
@@ -178,25 +178,8 @@ export async function collectFromDb(): Promise<UrlRecord[]> {
       records.push({ id: row.id, source: "DataSource.url", url: row.url });
     }
 
-    // NistControl.referencePolicy — free text; regex-extract embedded http(s) URLs.
-    const refs = await client.query<{
-      controlNumber: string;
-      referencePolicy: string | null;
-    }>(
-      'SELECT "controlNumber", "referencePolicy" FROM "NistControl" WHERE "referencePolicy" IS NOT NULL',
-    );
-    for (const row of refs.rows) {
-      records.push(
-        ...extractEmbeddedUrls(
-          row.controlNumber,
-          "NistControl.referencePolicy",
-          row.referencePolicy,
-        ),
-      );
-    }
-
     // NistControl.discussion — free text carrying `HYPERLINK "url"` markup;
-    // regex-extract the embedded http(s) URLs (same approach as referencePolicy).
+    // regex-extract the embedded http(s) URLs.
     const discussions = await client.query<{
       controlNumber: string;
       discussion: string | null;

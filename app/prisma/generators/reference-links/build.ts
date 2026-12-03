@@ -21,10 +21,10 @@ import {
   assertExpectations,
   ExpectationError,
   formatExpectations,
-} from "../catalog/expectations.js";
-import { PIN } from "../catalog/fetch-inputs.js";
-import { nistIdScheme } from "../catalog/sql-writer.js";
-import type { OscalCatalog } from "../catalog/types.js";
+} from "../nist-catalog/expectations.js";
+import { PIN } from "../nist-catalog/fetch-inputs.js";
+import { nistIdScheme } from "../nist-catalog/sql-writer.js";
+import type { OscalCatalog } from "../nist-catalog/types.js";
 import { collectControlReferences, parseBackMatter } from "./lib/catalog.js";
 import { parseLiveResults } from "./lib/live-results.js";
 import {

@@ -28,7 +28,7 @@ import {
   type PartNode,
   RAW_BASELINE_LABEL,
 } from "./statement";
-import { STANDARD_SLOTS } from "~/config/product-slots";
+import { productSlots } from "~/config/product-slots";
 import { parseAsEnhancement, parseAsItem } from "./filterParams";
 import { partPath } from "./lineage-text";
 import { chipFor } from "./chipFor";
@@ -156,13 +156,13 @@ function StatementContent({
   focusPartId?: string | null;
 }) {
   if (detail.parts.length > 0) {
-    // Whatever this product fills. Standard fills nothing, so a baseline renders as
+    // Whatever this product fills. This app fills nothing, so a baseline renders as
     // its own token rather than in another catalog's abbreviations.
     return (
       <StructuredStatement
         parts={detail.parts}
         focusPartId={focusPartId}
-        {...STANDARD_SLOTS}
+        {...productSlots}
       />
     );
   }
@@ -414,7 +414,7 @@ type Affinity = {
 };
 
 /** CISA's designations, as its control mapping defines them. The chip shows the label;
- *  the definition is its title and, for a screen reader, follows it once. */
+ *  the pane's "i" lists the definition and, for a screen reader, it follows the chip once. */
 const DESIGNATIONS: Record<string, { label: string; definition: string }> = {
   KEY: {
     label: "Key",
@@ -455,10 +455,7 @@ function CisaDesignation({ block }: { block: Affinity }) {
     <>
       {designation && (
         <>
-          <span
-            title={`${designation.label}: ${designation.definition}`}
-            className="border-accent bg-surface text-accent-strong inline-block rounded-full border px-2 py-0.5 text-xs font-medium"
-          >
+          <span className="border-accent bg-surface text-accent-strong inline-block rounded-full border px-2 py-0.5 text-xs font-medium">
             {designation.label}
           </span>
           <span className="sr-only">
@@ -468,10 +465,7 @@ function CisaDesignation({ block }: { block: Affinity }) {
       )}
       {block.ifApplicable && (
         <>
-          <span
-            title={`${IF_APPLICABLE.label}: ${IF_APPLICABLE.definition}`}
-            className="border-border-strong bg-surface text-ink inline-block rounded-full border border-dashed px-2 py-0.5 text-xs font-medium"
-          >
+          <span className="border-border-strong bg-surface text-ink inline-block rounded-full border border-dashed px-2 py-0.5 text-xs font-medium">
             {IF_APPLICABLE.label}
           </span>
           <span className="sr-only">, {IF_APPLICABLE.definition}</span>
@@ -479,6 +473,32 @@ function CisaDesignation({ block }: { block: Affinity }) {
       )}
     </>
   );
+}
+
+/** The definitions behind the chips CISA's mapping gives these tuples, in the chips' order,
+ *  for the pane's "i": a chip's own definition is hidden text, which only a screen reader gets. */
+function designationsInfo(blocks: Affinity[]): InfoContent | null {
+  const shown = [
+    ...Object.entries(DESIGNATIONS).map(([key, d]) => ({
+      d,
+      on: blocks.some((b) => b.designation === key),
+    })),
+    {
+      d: UNASSIGNED,
+      on: blocks.some(
+        (b) =>
+          b.designation !== undefined &&
+          !(b.designation && Object.hasOwn(DESIGNATIONS, b.designation)),
+      ),
+    },
+    { d: IF_APPLICABLE, on: blocks.some((b) => b.ifApplicable) },
+  ].filter((x) => x.on);
+  if (shown.length === 0) return null;
+  return {
+    toggleLabel: "About CISA's designations",
+    title: "CISA's designations",
+    paragraphs: shown.map(({ d }) => `${d.label}: ${d.definition}`),
+  };
 }
 
 /** Group affinity tuples by pillar (order-preserving), collecting distinct functions. */
@@ -623,7 +643,7 @@ export function BaselinesRow({ baselines }: { baselines: string[] }) {
         {product.catalogBaselines.map((b) => (
           <SourceChip
             key={b}
-            label={(STANDARD_SLOTS.baselineLabel ?? RAW_BASELINE_LABEL)(b)}
+            label={(productSlots.baselineLabel ?? RAW_BASELINE_LABEL)(b)}
             applies={has.has(b.toLowerCase())}
           />
         ))}
@@ -765,11 +785,18 @@ export function ZTPane({
             guidance: zt.guidance,
           },
         ];
+  const designations = designationsInfo(blocks);
   return (
     <div className="flex-grow space-y-5">
       {zt ? (
         <>
           {blocks.length > 1 && <ZTCoverageSummary affinities={blocks} />}
+          {designations && (
+            <div className="text-ink-muted flex items-center gap-1.5 text-xs font-medium">
+              CISA designations
+              <InfoToggle info={designations} />
+            </div>
+          )}
           <div className="space-y-4">
             {blocks.map((b, i) => (
               <ZTGuidanceBlock
@@ -1120,9 +1147,9 @@ export default function ControlModal({
               </span>
             )}
           </div>
-          <h4 className="text-ink mb-4 text-xl leading-tight font-bold">
+          <h3 className="text-ink mb-4 text-xl leading-tight font-bold">
             {activeDetail?.name ?? control.name}
-          </h4>
+          </h3>
 
           {/* Enhancement tabs — wrapping rows */}
           {hasEnhancements && (
@@ -1181,15 +1208,17 @@ export default function ControlModal({
                 </button>
                 {enhancements.map((enh) => {
                   const label = enhancementLabel(enh.id);
+                  const { enhancement } = splitControlId(enh.id);
                   const enhWithdrawn = enh.catalogStatus === "withdrawn";
                   const added = enh.lineage?.addedIn;
                   if (enhWithdrawn && !withdrawnShown) return null;
                   return (
                     <button
                       key={enh.id}
-                      onClick={() =>
-                        selectTab(splitControlId(enh.id).enhancement)
-                      }
+                      onClick={() => selectTab(enhancement)}
+                      // The tab's ?enh number, for the accessibility scan to pick it by:
+                      // its name carries the mapping, lineage and filter state.
+                      data-enhancement={enhancement}
                       title={enhWithdrawn ? "Withdrawn" : undefined}
                       aria-pressed={activeEnhancement?.id === enh.id}
                       // Named in full rather than through a visually hidden suffix, whose

@@ -1,5 +1,5 @@
 /**
- * The slots, exercised as Standard fills them.
+ * The slots, exercised as this app fills them.
  *
  * A slot that ignored its argument and returned a literal would pass a test that
  * only checks the literal appears. These render the shared components with the
@@ -14,11 +14,11 @@ vi.mock("~/trpc/react", () => ({ api: {} }));
 
 import { Discussion, ReferenceLinks } from "../ControlModal";
 import { StructuredStatement, type PartNode } from "../statement";
-import { STANDARD_SLOTS } from "~/config/product-slots";
+import { productSlots } from "~/config/product-slots";
 import { CATALOG_VOCABULARY } from "~/config/catalog-vocabulary";
 import { product } from "~/config/product";
 
-describe("the product slots under Standard", () => {
+describe("the product slots, as this app fills them", () => {
   it("draws baselines in no catalog's vocabulary when the product fills no slot", () => {
     // The finding this pins: the modal imported the badge module directly, so every
     // build got one catalog's abbreviations through a slot that exists to withhold them. The
@@ -43,7 +43,7 @@ describe("the product slots under Standard", () => {
       ],
       children: [],
     };
-    render(<StructuredStatement parts={[part]} {...STANDARD_SLOTS} />);
+    render(<StructuredStatement parts={[part]} {...productSlots} />);
     // Canonical spelling, not the raw enum: the two columns that feed this renderer
     // disagree at source, and the neutral default settles on one of them.
     expect(screen.getByText("Low")).toBeInTheDocument();

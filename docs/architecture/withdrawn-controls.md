@@ -70,7 +70,7 @@ Measured against NIST SP 800-53 Rev 5.2.0 and its previous release, 5.1.1+u4, on
 ## Where it lives
 
 - Schema: `ControlStatus`, `LineageKind` and `ControlLineage` in `app/prisma/schema.prisma`, added by one additive migration.
-- Generator: `app/prisma/generators/catalog/lineage.ts` resolves successors and the release delta; `sql-writer.ts` writes `15` and `16`; `generate-seed.ts` declares the lineage gate; `fetch-inputs.ts` verifies the previous release's catalog by blob SHA.
+- Generator: `app/prisma/generators/nist-catalog/lineage.ts` resolves successors and the release delta; `sql-writer.ts` writes `15` and `16`; `generate-seed.ts` declares the lineage gate; `fetch-inputs.ts` verifies the previous release's catalog by blob SHA.
 - Inputs: the previous release's catalog beside the current one in `app/prisma/sources/nist-800-53/`, recorded in `SOURCE.md`.
 - API: `mapLineage` and `searchControls` in `app/src/server/api/routers/decoder.ts`.
 - Interface: `app/src/app/_components/decoder-ring/lineage.tsx` (the notice, the chips, the list, the copied lines), `ControlModal.tsx` (the tab toggle and the Zero Trust pane), `statement.tsx` (the highlighted item), `SearchTypeahead.tsx` (the toggle) and `DecoderRing.tsx` (opening a control the cake does not hold).

@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { nistIdScheme } from "../../catalog/sql-writer.js";
+import { nistIdScheme } from "../../nist-catalog/sql-writer.js";
 import {
   provenanceUpsertSql,
   referenceLinkId,

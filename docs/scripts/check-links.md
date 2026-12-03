@@ -11,11 +11,11 @@ Links are validated at each layer they pass through, because a link can be fine 
 
 - **DB (source of truth)** — the widest set:
   - `--source=seed-sql` — offline parse of the committed `app/prisma/seed-sql/<catalog>/*.sql` (what *will* be loaded). This is the CI gate source (no DB, no network). Comment lines are skipped, so an apostrophe in a `--` comment cannot invert the quote pairing of the rows below it.
-  - `--source=db` — `pg.Client` on `DATABASE_URL` (what *is* stored): `ReferenceLink.url`, `NistLink.url`, `DataSource.url`, **and** URLs embedded in `NistControl.referencePolicy` and `NistControl.discussion`.
+  - `--source=db` — `pg.Client` on `DATABASE_URL` (what *is* stored): `ReferenceLink.url`, `NistLink.url`, `DataSource.url`, **and** URLs embedded in `NistControl.discussion`.
 - **API** — `--source=api` — the served tRPC procedures (`getBridgeData` for the control list, then `getControlById` for **base + enhancements**). Catches anything the resolver drops, mangles, or auth-gates between DB and client.
 - **UI** — covered **partially** by the API mode. `ControlModal.tsx` renders the `ztLinks` and `nistLinks` arrays the API mode collects, but it also renders outward links written into discussion prose, and the API collector does not extract those. The `db` source does, via its embedded-URL scan, so those URLs are covered there rather than here. Treat API mode as covering the served link arrays, not as a complete UI-link check.
 
-Note the layers report **different sets by design** (the DB layer includes `referencePolicy` URLs not surfaced as links; the API layer counts per-served occurrence). Different counts ≠ different broken links.
+Note the layers report **different sets by design** (the DB layer includes URLs embedded in discussion prose, which the API mode does not collect; the API layer counts per-served occurrence). Different counts ≠ different broken links.
 
 ## Validation layers
 

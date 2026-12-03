@@ -560,7 +560,7 @@ def main():
     # --- 1. Baseline badge glyphs — the modal renders seeded text without parsing them ---
     # Above the overlay gate deliberately. It scans every .sql file in the catalog, so it
     # is meaningful for a backbone-only seed too. It used to sit below the early return,
-    # which silently disabled it for exactly the overlay-less catalog this branch adds.
+    # which silently disabled it for exactly a backbone-only catalog.
     try:
         scanned, badge_hits = check_baseline_badges_stripped(SEED_DIR)
     except FileNotFoundError as e:
@@ -620,62 +620,67 @@ def main():
         print(f"\n  ✗ {GUIDANCE_PATH} not found: 09 is present, so the overlay is incomplete")
         failed = True
     else:
+        # An '&' fails the run and skips only the coverage readout, which cannot be read
+        # until the names are fixed. The checks after it still run, so a second defect in
+        # the same seed is reported now rather than on the next run.
         try:
-            resolved, total, gaps, near_misses, orphans = check_guidance_coverage(
-                MAPPINGS_PATH, GUIDANCE_PATH
-            )
+            coverage = check_guidance_coverage(MAPPINGS_PATH, GUIDANCE_PATH)
         except AmpersandInFunction as e:
             print(f"\n  ✗ {e} — use 'and', not '&', in function names:")
             for n in e.names:
                 print(f"    {n}")
-            sys.exit(1)
-
-        # Each ZeroTrustMapping carries a single representative function now (multi-function is
-        # modeled relationally in ZTMappingAffinity, not flattened into comma cells), so every gap
-        # is a genuine unauthored/mismapped function; no comma-split handling is needed.
-        true_gaps = sorted(gaps)
-
-        print(f"\nZTMM guidance coverage: {resolved}/{total} mappings resolve by (first pillar, functionGroup)")
-        print(f"  unauthored / mismapped functions: {len(true_gaps)}")
-        for p, fn in true_gaps:
-            print(f"    {p:14s} {fn}")
-        if orphans:
-            print(f"  orphaned guidance (authored in 12, no mapping reaches it): {len(orphans)}")
-            for p, fg in orphans:
-                print(f"    {p:14s} {fg}")
-
-        # Coverage is a gate, not a readout. 12-ztmm-guidance-updated.sql is the one
-        # seed file with no generator behind it, so it is the one place a mis-quoted
-        # string literal can still land — Postgres reads "Governance and Enforcement"
-        # as an identifier, the row stops matching, and every mapping in that group
-        # quietly resolves to nothing. Injecting exactly that defect drops coverage
-        # from 296/296 to 243/296 while the run still exits 0 and still prints
-        # "guidance row integrity OK"; the failure only surfaces when the seed loads.
-        #
-        # The shortfall collapses into a single (pillar, function) tuple, so counting
-        # gap tuples does not see it either. The ratio is what moves, it was already
-        # being computed here, and asserting it is the whole fix.
-        # A file with an overlay but no readable mappings would otherwise resolve 0 of 0.
-        if total == 0:
-            print("\n  ✗ no mappings were read from 09, so there is no coverage to check.")
+            print("  – guidance coverage not checked until those names are fixed")
             failed = True
-        elif resolved < total:
-            print(f"\n  ✗ {total - resolved} of {total} mapping(s) resolve to no guidance row.")
-            print("  Check 12-ztmm-guidance-updated.sql for a mis-quoted literal (double")
-            print("  quotes are identifiers in Postgres, not strings) before assuming the")
-            print("  gap is real. If it is real, the (pillar, function) tuples are listed above.")
-            failed = True
-        else:
-            print(f"\n  ✓ all {total} mappings resolve to a guidance row")
+            coverage = None
 
-        if near_misses:
-            print(f"\n  ✗ {len(near_misses)} NEAR-MISS DRIFT — guidance exists but the function string differs:")
-            for p, fn, guidance_fn in sorted(near_misses):
-                print(f"    {p:14s} mapping='{fn}'  vs  guidance='{guidance_fn}'")
-            print("\n  Align the function strings in 09-zt-mappings.sql and 12-ztmm-guidance-updated.sql.")
-            failed = True
-        else:
-            print("\n  ✓ no near-miss drift")
+        if coverage is not None:
+            resolved, total, gaps, near_misses, orphans = coverage
+            # Each ZeroTrustMapping carries a single representative function now (multi-function is
+            # modeled relationally in ZTMappingAffinity, not flattened into comma cells), so every gap
+            # is a genuine unauthored/mismapped function; no comma-split handling is needed.
+            true_gaps = sorted(gaps)
+
+            print(f"\nZTMM guidance coverage: {resolved}/{total} mappings resolve by (first pillar, functionGroup)")
+            print(f"  unauthored / mismapped functions: {len(true_gaps)}")
+            for p, fn in true_gaps:
+                print(f"    {p:14s} {fn}")
+            if orphans:
+                print(f"  orphaned guidance (authored in 12, no mapping reaches it): {len(orphans)}")
+                for p, fg in orphans:
+                    print(f"    {p:14s} {fg}")
+
+            # Coverage is a gate, not a readout. 12-ztmm-guidance-updated.sql is the one
+            # seed file with no generator behind it, so it is the one place a mis-quoted
+            # string literal can still land — Postgres reads "Governance and Enforcement"
+            # as an identifier, the row stops matching, and every mapping in that group
+            # quietly resolves to nothing. Injecting exactly that defect drops coverage
+            # from 296/296 to 243/296 while the run still exits 0 and still prints
+            # "guidance row integrity OK"; the failure only surfaces when the seed loads.
+            #
+            # The shortfall collapses into a single (pillar, function) tuple, so counting
+            # gap tuples does not see it either. The ratio is what moves, it was already
+            # being computed here, and asserting it is the whole fix.
+            # A file with an overlay but no readable mappings would otherwise resolve 0 of 0.
+            if total == 0:
+                print("\n  ✗ no mappings were read from 09, so there is no coverage to check.")
+                failed = True
+            elif resolved < total:
+                print(f"\n  ✗ {total - resolved} of {total} mapping(s) resolve to no guidance row.")
+                print("  Check 12-ztmm-guidance-updated.sql for a mis-quoted literal (double")
+                print("  quotes are identifiers in Postgres, not strings) before assuming the")
+                print("  gap is real. If it is real, the (pillar, function) tuples are listed above.")
+                failed = True
+            else:
+                print(f"\n  ✓ all {total} mappings resolve to a guidance row")
+
+            if near_misses:
+                print(f"\n  ✗ {len(near_misses)} NEAR-MISS DRIFT — guidance exists but the function string differs:")
+                for p, fn, guidance_fn in sorted(near_misses):
+                    print(f"    {p:14s} mapping='{fn}'  vs  guidance='{guidance_fn}'")
+                print("\n  Align the function strings in 09-zt-mappings.sql and 12-ztmm-guidance-updated.sql.")
+                failed = True
+            else:
+                print("\n  ✓ no near-miss drift")
 
     # --- 3. 12-ztmm-guidance row integrity (id prefix/uniqueness, base, group typos) ---
     if not guidance_present:

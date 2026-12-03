@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { product, STANDARD } from "../product";
+import * as ProductModule from "../product";
+import * as SlotsModule from "../product-slots";
+import { product } from "../product";
 import { CATALOG_VOCABULARY } from "../catalog-vocabulary";
 
 describe("the product", () => {
-  it("is Standard, and only Standard, on this line", () => {
-    // There is no second product to select: one line, one product, no env var.
-    expect(product).toBe(STANDARD);
+  it("is the one product this repository ships", () => {
+    // Nothing selects between products: this repository builds one, for its own
+    // deployment. A second configuration or a selector added here would make the
+    // product a setting, so each module's exports are pinned.
+    expect(Object.keys(ProductModule)).toEqual(["product"]);
+    expect(Object.keys(SlotsModule)).toEqual(["productSlots"]);
   });
 
   it("carries no catalog vocabulary in any slot", () => {
@@ -20,7 +25,7 @@ describe("the product", () => {
   });
 
   it("says a control the mapping leaves out is not in CISA's mapping, and gives no reason", () => {
-    // Standard takes in what CISA publishes and writes no mapping of its own, so the copy
+    // The app takes in what CISA publishes and writes no mapping of its own, so the copy
     // names the source and claims nothing the source does not say.
     expect(product.baselineChipLabel).toBe("Not in CISA's mapping");
     expect(product.ztUnmappedMessage).toBe(
@@ -29,6 +34,17 @@ describe("the product", () => {
     for (const v of [product.baselineChipLabel, product.ztUnmappedMessage]) {
       expect(v).not.toMatch(/procedural|not yet/i);
     }
+  });
+
+  it("describes the crosswalk by its two frameworks", () => {
+    // The banner test reads these parts back from the product, so the words are pinned here.
+    expect(product.bannerIntro).toEqual({
+      lead: "A visual crosswalk from the",
+      source: "NIST SP 800-53 Rev 5.2.0",
+      bridge: "security and privacy controls to the",
+      target: "CISA Zero Trust Maturity Model 2.0",
+      close: ", built for security and compliance teams at any federal agency.",
+    });
   });
 
   it("fills every slot", () => {

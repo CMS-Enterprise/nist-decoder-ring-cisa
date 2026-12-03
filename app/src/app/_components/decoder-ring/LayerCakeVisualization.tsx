@@ -126,6 +126,13 @@ export default function LayerCakeVisualization({
   // sits between the two, so pinning the origin here would put the header ~43px down.
   const TOP_GUTTER = 24;
 
+  // How far the wheel zooms. With `smooth` on, the library adds step × |deltaY| to the
+  // scale on each wheel event, so the step is per pixel of scroll. A mouse notch reports
+  // about 100 pixels, so this moves the scale by about 0.1 a notch: from the fitted
+  // diagram to full size takes several notches. A step much larger than this makes a
+  // single notch cross the whole zoom range.
+  const WHEEL_STEP = 0.001;
+
   const fitContent = useCallback((animateMs = 0) => {
     if (!transformRef.current || !containerRef.current || !contentRef.current)
       return;
@@ -156,6 +163,11 @@ export default function LayerCakeVisualization({
     void transformRef.current.setTransform(x, y, scale, animateMs);
   }, []);
 
+  // Which view the user last chose, so a resize re-applies it instead of overriding it.
+  // Mount and the collapse/show-all toggle both legitimately fit — the content's shape
+  // changed — but a window resize has no opinion about framing and should not discard one.
+  const viewMode = useRef<"fit" | "recenter">("fit");
+
   /**
    * The reset control centres the smallest family and snaps to the top of the mountain.
    *
@@ -177,11 +189,6 @@ export default function LayerCakeVisualization({
    * setTransform rather than zoomToElement: the latter frames an element by centring it on
    * both axes, which is the vertical behaviour being avoided here.
    */
-  // Which view the user last chose, so a resize re-applies it instead of overriding it.
-  // Mount and the collapse/show-all toggle both legitimately fit — the content's shape
-  // changed — but a window resize has no opinion about framing and should not discard one.
-  const viewMode = useRef<"fit" | "recenter">("fit");
-
   const RECENTER_SCALE = 0.8;
   const recenter = useCallback(() => {
     const wrapper = transformRef.current;
@@ -248,12 +255,19 @@ export default function LayerCakeVisualization({
     return () => observer.disconnect();
   }, []);
 
-  // Recenter + rescale (animated) when the visible content resizes: on a Collapse-to-
-  // matches / Show-all toggle, and on a filter change WHILE collapsed (the matched set
-  // grew/shrank). In dim mode (reflow off, not a toggle) leave the view alone so the
-  // user's pan/zoom is preserved. Skipped on first render; the mount effect already fits.
+  // Recenter + rescale (animated) when the visible content changes shape: on a Collapse-
+  // to-matches / Show-all toggle, on a filter change WHILE collapsed (the matched set
+  // grew/shrank), and on any filter change that adds or drops a family. A family with no
+  // match leaves the canvas in dim mode too, so the columns that remain close up toward
+  // the drawing's left edge, and a view left where it was would show a search's matches
+  // off to one side. When only the dimming inside the same families changes, the view is
+  // left alone so the user's pan/zoom is preserved. With nothing matching it stays put as
+  // well: the hidden columns hold its size (below), and coming back to the same families
+  // finds the view where the reader left it. Skipped on first render; the mount effect
+  // already fits.
   const didReflowMount = useRef(false);
   const prevReflow = useRef(reflow);
+  const prevShownIds = useRef(shownIds);
   useEffect(() => {
     if (!didReflowMount.current) {
       didReflowMount.current = true;
@@ -262,11 +276,13 @@ export default function LayerCakeVisualization({
     }
     const toggled = prevReflow.current !== reflow;
     prevReflow.current = reflow;
-    if (!toggled && !reflow) return;
+    const reshaped = !empty && prevShownIds.current !== shownIds;
+    if (!empty) prevShownIds.current = shownIds;
+    if (!toggled && !reflow && !reshaped) return;
     viewMode.current = "fit";
     const timer = setTimeout(() => fitContent(300), 60);
     return () => clearTimeout(timer);
-  }, [fitContent, reflow, matchedCount]);
+  }, [fitContent, reflow, matchedCount, shownIds, empty]);
 
   // The chips are links, and a pan that starts and ends on one would otherwise follow
   // it: the chip moves with the pointer, so the release lands on the chip pressed. The
@@ -406,7 +422,7 @@ export default function LayerCakeVisualization({
           initialScale={0.5}
           minScale={0.1}
           maxScale={2}
-          wheel={{ step: 0.05 }}
+          wheel={{ step: WHEEL_STEP }}
           smooth
           onPanningStart={onPanningStart}
           onPanning={onPanning}

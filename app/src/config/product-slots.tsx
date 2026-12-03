@@ -18,5 +18,5 @@ import type { StatementSlots } from "~/app/_components/decoder-ring/statement";
  * token, in no catalog's words.
  */
 
-/** Standard fills nothing. The absence is structural, not configured. */
-export const STANDARD_SLOTS: StatementSlots = {};
+/** This app fills nothing. The absence is structural, not configured. */
+export const productSlots: StatementSlots = {};

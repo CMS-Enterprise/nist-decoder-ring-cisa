@@ -9,7 +9,7 @@
  * Read as text rather than by importing, because importing proves the module loads,
  * not what it depends on.
  *
- * On this branch the last case inverts: there is no badge module to point anywhere, and
+ * Here the last case inverts: there is no badge module to point anywhere, and
  * that absence is itself the guarantee, so it is asserted.
  */
 
@@ -46,11 +46,11 @@ describe("the statement renderer's dependencies", () => {
     expect(code).not.toMatch(CATALOG_VOCABULARY);
   });
 
-  it("carries no badge module at all on this branch", () => {
-    // The other line has a `baseline-badges.tsx` holding its one-letter abbreviations and
-    // its supplemental-guidance marker, and fills a slot with it. This branch fills nothing,
-    // so the module has no reason to exist here — and its absence is what makes "Standard
-    // cannot render another catalog's baseline vocabulary" a fact about the tree rather
+  it("carries no badge module at all", () => {
+    // A product that abbreviates its baselines would keep the abbreviations and a
+    // supplemental-guidance marker in a `baseline-badges.tsx` and fill a slot with it. This
+    // app fills nothing, so the module has no reason to exist here — and its absence is what
+    // makes "this app cannot render another catalog's baseline vocabulary" a fact about the tree rather
     // than a promise about configuration.
     //
     // Asserted rather than assumed: the vocabulary sweep would catch only the terms such a

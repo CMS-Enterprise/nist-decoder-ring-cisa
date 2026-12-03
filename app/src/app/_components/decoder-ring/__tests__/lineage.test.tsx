@@ -35,7 +35,15 @@ describe("LineageChip", () => {
       />,
     );
     const chip = screen.getByText("New in 5.2.0");
-    expect(chip).toHaveAttribute("title", "Not in release 5.1.1+u4");
+    expect(chip).not.toHaveAttribute("title");
+    expect(chip.nextElementSibling).toHaveTextContent(
+      ", Not in release 5.1.1+u4",
+    );
+    const note = screen
+      .getByLabelText("About New in 5.2.0")
+      .closest("details")!
+      .querySelector('[role="note"]');
+    expect(note).toHaveTextContent("Not in release 5.1.1+u4");
   });
 
   it("renders nothing for a live control the release did not add", () => {

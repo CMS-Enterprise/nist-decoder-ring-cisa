@@ -1,8 +1,8 @@
 # Color tokens
 
-Standard sets every color through semantic tokens, defined once in `@theme` in `app/src/styles/globals.css`. A component writes `bg-surface` or `text-ink-muted`, never a palette class such as `bg-slate-50` or a hex value. A theme is a set of values for the same names, and Standard has two, light and dark. Switching between them changes no component.
+The Zero Trust Decoder Ring sets every color through semantic tokens, defined once in `@theme` in `app/src/styles/globals.css`. A component writes `bg-surface` or `text-ink-muted`, never a palette class such as `bg-slate-50` or a hex value. A theme is a set of values for the same names, and it has two, light and dark. Switching between them changes no component.
 
-Both themes' values are [USWDS](https://designsystem.digital.gov/design-tokens/color/system-tokens/) 3.14.0 system colors. They are copied into `@theme` with each USWDS name beside its value, rather than installed: Standard builds its styles with Tailwind and has no Sass pipeline, and a second one for a list of hex values isn't worth it. When USWDS changes a value, update it here and in `globals.css` together.
+Both themes' values are [USWDS](https://designsystem.digital.gov/design-tokens/color/system-tokens/) 3.14.0 system colors. They are copied into `@theme` with each USWDS name beside its value, rather than installed: the app builds its styles with Tailwind and has no Sass pipeline, and a second one for a list of hex values isn't worth it. When USWDS changes a value, update it here and in `globals.css` together.
 
 ## The tokens
 
@@ -115,7 +115,7 @@ The page shows one theme at a time through one attribute, `<html data-theme="lig
 - **The choice.** The header's Theme control offers Light, Dark and System. Light or Dark is stored in `localStorage` under `decoder-ring-theme`; System removes it. With nothing stored, the page follows `prefers-color-scheme`, including when the system setting changes. A choice made in one tab shows in the others at once, through the storage event.
 - **Before first paint.** The root layout puts a small script in `<head>` that sets the attribute from the stored choice or the system setting before the body renders, so a dark choice never flashes light. The script is `applyTheme` in `app/src/app/_components/theme/theme.ts`, inlined from its own source, and the toggle calls the same function.
 - **No server state.** Nothing about the theme goes to the server, so pages stay static.
-- **For Tailored and the accessibility scan.** Tailored's dark mode can use the same attribute and key. A scan sets dark by choosing Dark in the Theme control; frostfall can't emulate `prefers-color-scheme`, and doesn't yet set storage directly. Each state in `app/e2e/frostfall/frostfall.yml` has a dark twin that does this before its steps.
+- **For the accessibility scan.** A scan sets dark by choosing Dark in the Theme control; frostfall can't emulate `prefers-color-scheme`, and doesn't yet set storage directly. Each state in `app/e2e/frostfall/frostfall.yml` has a dark twin that does this before its steps.
 - **Under a Content Security Policy.** The app sets none today, so the inline script runs. If one is added, the script needs to be allowed in `script-src`. It's the same on every request, so a `sha256` hash of it covers it with no nonce plumbing. The script is built from `applyTheme`'s compiled source, though, so the hash changes when that function or the build's minifier does: compute it from the built page, not by hand.
 
 ## Adding a color

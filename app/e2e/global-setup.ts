@@ -42,7 +42,7 @@ import { loadSeed } from "../src/test/db/seed";
 
 /** Microsoft's Playwright image. The tag's version must match @playwright/test's. */
 export const BROWSER_IMAGE =
-  "mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe";
+  "mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579";
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SERVER_JS = resolve(APP_DIR, ".next/standalone/app/server.js");

@@ -16,9 +16,8 @@
  * A second test checks baseline.json itself: every entry names a state the config still
  * scans, since frostfall never reports an entry of a removed state as stale, and every
  * entry has a note saying in words what fixes it or why it stands. Notes carry no issue
- * links or numbers: the vocabulary gate refuses the repository's URL under app/, and
- * Standard's export refuses citations, since they point at nothing in the exported
- * repository.
+ * links or numbers: the vocabulary gate refuses the repository's URL under app/, and a
+ * number points at the wrong item, or nothing, wherever the file is read.
  *
  * The HTML report goes to frostfall-report/, which CI uploads.
  */
@@ -44,8 +43,8 @@ const OUTPUTS = "outputs.txt";
 /** The shortest note that can say what fixes an entry or why it stands. */
 const MIN_NOTE_LENGTH = 20;
 
-/** An issue citation, which Standard's export refuses: `#` and two to four digits, or an
- *  issues URL. CI does not run the export, so the spec checks for it here. */
+/** An issue citation: `#` and two to four digits, or an issues URL. A note must not
+ *  carry one, so the spec checks for it here. */
 const CITATION = /#\d{2,4}\b|\/issues\/\d+/;
 
 /** Runs frostfall on the image's Chromium, whose folder name differs by architecture.

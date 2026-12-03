@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertExpectations,
   ExpectationError,
-} from "../../catalog/expectations.js";
+} from "../../nist-catalog/expectations.js";
 import type { ControlReference, ReferenceResource } from "../lib/catalog.js";
 import type { LiveResultRow } from "../lib/live-results.js";
 import {

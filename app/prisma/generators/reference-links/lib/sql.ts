@@ -16,7 +16,11 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { controlId, esc, type IdScheme } from "../../catalog/sql-writer.js";
+import {
+  controlId,
+  esc,
+  type IdScheme,
+} from "../../nist-catalog/sql-writer.js";
 import type { ReferenceLinkRow } from "./resolve.js";
 
 /** A reference link is one control citing one resource, so its id is the pair:

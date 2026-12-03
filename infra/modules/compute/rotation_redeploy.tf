@@ -60,7 +60,7 @@ resource "aws_secretsmanager_secret_rotation" "db" {
 module "rotation_redeploy_lambda" {
   count   = var.enable_rotation_auto_redeploy ? 1 : 0
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.13.0"
+  version = "8.13.3"
 
   function_name = "${var.name_prefix}-${var.environment}-rotation-redeploy"
   description   = "Forces an ECS new-deployment when the RDS master secret rotates so the app re-reads the new password."
@@ -98,7 +98,7 @@ module "rotation_redeploy_lambda" {
 module "rotation_redeploy_eventbridge" {
   count   = var.enable_rotation_auto_redeploy ? 1 : 0
   source  = "terraform-aws-modules/eventbridge/aws"
-  version = "4.3.3"
+  version = "4.4.1"
 
   # Rotation events arrive on the account default bus (delivered via CloudTrail
   # — a management-events trail must exist in the account/region; verified at

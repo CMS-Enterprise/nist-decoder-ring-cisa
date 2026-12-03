@@ -1,7 +1,7 @@
 /**
- * No catalog vocabulary anywhere in what this line ships.
+ * No catalog vocabulary anywhere in what this repository ships.
  *
- * `product.test.ts` proves the Standard config carries no catalog vocabulary. It
+ * `product.test.ts` proves the product config carries no catalog vocabulary. It
  * cannot prove the app *uses* the config everywhere, and that gap is not
  * hypothetical: the page's `<h1>` and the document `<title>` both shipped one
  * catalog's branding after the config landed, because a hand audit searched quoted
@@ -36,11 +36,13 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
  *   - `app/`, except `app/prisma/migrations/`
  *   - `scripts/`, `infra/`, `backend/`, `docs/runbooks/` and `docs/scripts/`, whole
  *   - the files directly in `docs/` and in `docs/architecture/`, not their other folders
- *   - every top-level file except Markdown, and `README.md`
+ *   - every top-level file except Markdown and `code.json`, and `README.md`
  * The migrations are left out because the export replaces them with one baseline built
  * from the schema this sweep covers. The seed SQL is swept like everything else: it is
  * the prose the line serves. `docs/`'s other folders, the other top-level Markdown and
- * `.github/` are the export's to remove or rewrite.
+ * `.github/` are the export's to remove or rewrite. `code.json` is the export's too: the
+ * export generates it at the root, and it names the maintainers' organisation, as the
+ * community Markdown does.
  */
 function ships(path: string): boolean {
   if (path.startsWith("app/"))
@@ -48,6 +50,7 @@ function ships(path: string): boolean {
   if (/^(scripts|infra|backend|docs\/runbooks|docs\/scripts)\//.test(path))
     return true;
   if (/^docs\/(architecture\/)?[^/]+$/.test(path)) return true;
+  if (path === "code.json") return false;
   return !path.includes("/") && (!path.endsWith(".md") || path === "README.md");
 }
 
@@ -77,18 +80,13 @@ function markedBinary(paths: string[]): Set<string> {
 }
 
 /**
- * Where the vocabulary is legitimately allowed to appear verbatim: the term list, this
- * file, and the generators' boundary tests, each of which names what it bans. Nothing
- * else. The product config used to be here for the other product's values; this line
- * has one product and it fills no slot with another catalog's words.
+ * Where the vocabulary is legitimately allowed to appear verbatim: the term list and this
+ * file. The generators' boundary tests split each token they ban, so they are swept like
+ * everything else. Nothing else. This repository has one product, and it fills no slot with another catalog's words.
  */
 const ALLOWED = [
   "app/src/config/catalog-vocabulary.ts",
   "app/src/config/__tests__/no-catalog-literals.test.ts",
-  "app/prisma/generators/catalog/__tests__/boundary.test.ts",
-  "app/prisma/generators/reference-links/__tests__/boundary.test.ts",
-  "app/prisma/generators/zt-overlay/__tests__/boundary.test.ts",
-  "app/prisma/generators/zt-reference-links/__tests__/boundary.test.ts",
 ];
 
 /** Tracked files only: an untracked local override is nobody else's to fail on. */
@@ -101,7 +99,7 @@ function tracked(): string[] {
     .filter(Boolean);
 }
 
-describe("catalog vocabulary in what the line ships", () => {
+describe("catalog vocabulary in what this repository ships", () => {
   const all = tracked();
   const binary = markedBinary(all);
   const files = all.filter(
@@ -148,7 +146,7 @@ describe("catalog vocabulary in what the line ships", () => {
         offenders.push(`${file}:${hit}`);
       }
     }
-    // Each of these is a name this line does not carry. The fix is a neutral word,
+    // Each of these is a name this repository does not carry. The fix is a neutral word,
     // a slot in product.ts, or a neutral fixture, never an entry in ALLOWED.
     expect(offenders).toEqual([]);
   });

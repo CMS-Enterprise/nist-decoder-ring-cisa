@@ -5,15 +5,17 @@
  * file, and mock node:fs so nothing reaches disk.
  */
 
+import type * as NodeFs from "node:fs";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LINE } from "../line.js";
 
 const { mockedWriteFileSync } = vi.hoisted(() => ({
   mockedWriteFileSync: vi.fn(),
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- importOriginal requires import() type syntax
-  const actual = await importOriginal<typeof import("node:fs")>();
+  const actual = await importOriginal<typeof NodeFs>();
   return {
     ...actual,
     default: { ...actual, writeFileSync: mockedWriteFileSync },
@@ -127,11 +129,11 @@ describe("writeCleanupSql", () => {
   it("truncates the assessment tables before the controls and parts they reference", () => {
     writeCleanupSql(OUT, NOTE);
     const sql = writtenSql();
-    expect(sql.indexOf('"AssessmentObjective"')).toBeLessThan(
-      sql.indexOf('"ControlPart"'),
+    expect(sql.indexOf(`"${LINE.tables.assessmentObjective}"`)).toBeLessThan(
+      sql.indexOf(`"${LINE.tables.part}"`),
     );
-    expect(sql.indexOf('"AssessmentMethod"')).toBeLessThan(
-      sql.indexOf('"NistControl"'),
+    expect(sql.indexOf(`"${LINE.tables.assessmentMethod}"`)).toBeLessThan(
+      sql.indexOf(`"${LINE.tables.control}"`),
     );
   });
 });
@@ -213,10 +215,10 @@ describe("writeAssessmentProceduresSql", () => {
   it("emits both INSERTs with ON CONFLICT DO NOTHING, and a comment when a table has no rows", () => {
     writeAssessmentProceduresSql(OUT, [objective()], [], gaps(), scheme, NOTE);
     const sql = writtenSql();
-    expect(sql).toContain('INSERT INTO "AssessmentObjective"');
+    expect(sql).toContain(`INSERT INTO "${LINE.tables.assessmentObjective}"`);
     expect(sql).toContain('ON CONFLICT ("id") DO NOTHING;');
     expect(sql).toContain("-- No assessment method entries.");
-    expect(sql).not.toContain('INSERT INTO "AssessmentMethod"');
+    expect(sql).not.toContain(`INSERT INTO "${LINE.tables.assessmentMethod}"`);
 
     mockedWriteFileSync.mockClear();
     writeAssessmentProceduresSql(OUT, [], [], gaps(), scheme, NOTE);

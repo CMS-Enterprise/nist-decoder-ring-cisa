@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_USER: ztdecoder
       POSTGRES_PASSWORD: ztdecoder_dev_password
-      POSTGRES_DB: ${DEV_DB_NAME:-zt_decoder_ring_standard}
+      POSTGRES_DB: ${DEV_DB_NAME:-zt_decoder_ring_nist}
     ports:
       - "5439:5432"
     volumes:
@@ -39,7 +39,7 @@ services:
     ports:
       - "${CONTAINER_APP_PORT:-13000}:3000"
     environment:
-      DATABASE_URL: postgresql://ztdecoder:ztdecoder_dev_password@db:5432/${DEV_DB_NAME:-zt_decoder_ring_standard}
+      DATABASE_URL: postgresql://ztdecoder:ztdecoder_dev_password@db:5432/${DEV_DB_NAME:-zt_decoder_ring_nist}
       NODE_ENV: production
       AUTH_SECRET: dev-secret-change-in-production
       # The URL this container is reached at, so sign-in callbacks match it if turned on.
@@ -74,7 +74,7 @@ services:
     ports:
       - "${CONTAINER_DEBUG_PORT:-13001}:3000"
     environment:
-      DATABASE_URL: postgresql://ztdecoder:ztdecoder_dev_password@db:5432/${DEV_DB_NAME:-zt_decoder_ring_standard}
+      DATABASE_URL: postgresql://ztdecoder:ztdecoder_dev_password@db:5432/${DEV_DB_NAME:-zt_decoder_ring_nist}
       NODE_ENV: development
       AUTH_SECRET: dev-secret-change-in-production
       AUTH_URL: http://localhost:${CONTAINER_DEBUG_PORT:-13001}

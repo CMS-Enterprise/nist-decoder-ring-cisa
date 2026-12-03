@@ -275,13 +275,13 @@ export function makeReferenceLink(
  * a second list that keeps proving the old term after the list changes.
  *
  * Three vectors, because against the real seed two of them are vacuously clean
- * (this line seeds no link on the other product's hosts and no baseline outside
+ * (this repository seeds no link on a banned host and no baseline outside
  * the enum), and a test without the poison would pass while proving nothing.
  */
 const POISON_HOST = CATALOG_MARKERS.find((m) => m.includes("."))!;
 const POISON_WORD = CATALOG_MARKERS.find((m) => /^[A-Za-z]+$/.test(m))!;
 
-/** A NistLink row whose URL sits on one of the other product's hosts. */
+/** A NistLink row whose URL sits on a banned host. */
 export function poisonedLink(): ControlRow["links"][number] {
   return {
     title: "Policy",
@@ -305,12 +305,12 @@ export function poisonedReferenceLink(): ReferenceLinkRow {
   });
 }
 
-/** Discussion prose that names the other product. */
+/** Discussion prose that names a banned organisation. */
 export function poisonedDiscussion(): string {
   return `Implement this per ${POISON_WORD} practice.`;
 }
 
-/** A baseline token the other product uses and this line's enum does not. */
+/** A baseline token another catalog uses and this repository's enum does not. */
 export function poisonedBaseline(): string {
   return POISON_WORD;
 }

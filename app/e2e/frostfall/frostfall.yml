@@ -43,6 +43,16 @@ tests:
   - id: cake-filtered
     path: /?pillar=IDENTITY
 
+  # The skip link: the first Tab stop, which moves focus into the cake.
+  - id: skip-link
+    path: /
+    scan: false
+    steps:
+      - press: Tab
+      - expectFocus: { label: first-stop, within: 'a[href="#controls"]' }
+      - press: Enter
+      - expectFocus: { label: cake, within: "#controls" }
+
   # The typeahead's results, open over the cake. Scoped to the list, since the cake
   # behind it is the cake state's.
   - id: search
@@ -83,6 +93,23 @@ tests:
       - press: Escape
       - waitFor: "body:not(:has([data-control-id]))"
       - expectFocus: { label: closed, within: 'a[href="/control/IA-02"]' }
+
+  # An enhancement's tab in the control modal: IA-02 opened from the cake, then its (01)
+  # tab picked, as a reader would. The tab is picked by its ?enh number, since its name
+  # carries the mapping, lineage and filter state. The enhancements load with the
+  # control, so the tab shows its enhancement as soon as it is pressed. Scoped to the
+  # modal, as above.
+  - id: control-enhancement
+    path: /
+    scan: false
+    steps:
+      - click: 'a[href="/control/IA-02"]'
+      - waitFor: '[data-control-id="IA-02"] [data-testid="assessment-procedures"]'
+      - click: '[data-control-id="IA-02"] button[data-enhancement="01"]'
+      - waitFor: '[data-control-id="IA-02"] button[data-enhancement="01"][aria-pressed="true"]'
+      - scan:
+          label: enhancement
+          scope: '[data-control-id="IA-02"]'
 
   # The export page, then the same page with a control picked. Not scoped: it has no
   # cake behind it.
@@ -154,6 +181,21 @@ tests:
       - scan:
           label: cross-reference
           scope: '[data-control-id="IA-08"]'
+
+  - id: control-enhancement-dark
+    path: /
+    scan: false
+    steps:
+      - click: 'label:has(input[value="dark"])'
+      - waitFor: 'html[data-theme="dark"]'
+      - goto: /
+      - click: 'a[href="/control/IA-02"]'
+      - waitFor: '[data-control-id="IA-02"] [data-testid="assessment-procedures"]'
+      - click: '[data-control-id="IA-02"] button[data-enhancement="01"]'
+      - waitFor: '[data-control-id="IA-02"] button[data-enhancement="01"][aria-pressed="true"]'
+      - scan:
+          label: enhancement
+          scope: '[data-control-id="IA-02"]'
 
   # The export page has no cake, and goto waits for the cake, so this twin chooses Dark
   # on the cake and follows its Export link: the export page mounts already dark.

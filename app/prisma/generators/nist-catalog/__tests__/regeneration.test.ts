@@ -19,11 +19,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { LINE } from "../line.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = resolve(HERE, "../../../..");
 const SCRIPT = resolve(HERE, "../generate-seed.ts");
-const COMMITTED = resolve(HERE, "../../../seed-sql/nist-800-53");
+const COMMITTED = resolve(HERE, "../../../seed-sql", LINE.seedDir);
 
 /** Every file the generator owns; the other seed files come from other generators. */
 const WRITTEN = [

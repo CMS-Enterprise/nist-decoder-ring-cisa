@@ -12,6 +12,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { LINE } from "./line.js";
 import type {
   LineageRow,
   ParsedControl,
@@ -112,28 +113,9 @@ function header(file: string, note: string): string {
 
 // ---- 00: cleanup ---------------------------------------------------------------
 
-/** Truncate children before parents. CASCADE would handle the order, but naming
- *  it makes the dependency visible to a reader of the file. */
+/** Truncates the tables `LINE.cleanup` names, in that order. */
 export function writeCleanupSql(outputDir: string, note: string): void {
-  const tables = [
-    "Fips200Requirement",
-    "FipsImpactLevel",
-    "ControlLineage",
-    "NistControlExternalEntity",
-    "ExternalEntity",
-    "NistControlLink",
-    "ReferenceLink",
-    "NistLink",
-    "ZeroTrustMapping",
-    "ZTMMGuidance",
-    "AssessmentObjective",
-    "AssessmentMethod",
-    "ControlParameter",
-    "ControlPart",
-    "NistControl",
-    "ControlFamily",
-    "NistVersion",
-  ];
+  const tables = LINE.cleanup;
   const sql =
     header("00-cleanup.sql", note) +
     "-- CASCADE emits a NOTICE per dependent table; quiet them so a real warning stands out.\nSET client_min_messages = warning;\n" +
@@ -147,7 +129,7 @@ export function writeCleanupSql(outputDir: string, note: string): void {
 export function writeSystemUserSql(outputDir: string, note: string): void {
   const sql =
     header("01-system-user.sql", note) +
-    `INSERT INTO "User" ("id", "email", "name", "emailVerified")\n` +
+    `INSERT INTO "${LINE.tables.user}" ("id", "email", "name", "emailVerified")\n` +
     `VALUES (${esc(SYSTEM_USER_ID)}, ${esc(SYSTEM_USER_EMAIL)}, 'System', NOW())\n` +
     `ON CONFLICT ("email") DO UPDATE SET "name" = EXCLUDED."name";\n`;
   writeFileSync(join(outputDir, "01-system-user.sql"), sql);
@@ -174,7 +156,7 @@ export function writeCatalogVersionSql(
 ): void {
   const sql =
     header("02-catalog-version.sql", note) +
-    `INSERT INTO "NistVersion" ("id", "version", "catalogKey", "displayLabel", "upstreamRevision", "tailoringNote", "releaseDate", "isActive", "description", "createdAt", "updatedAt")\n` +
+    `INSERT INTO "${LINE.tables.version}" ("id", "version", "catalogKey", "displayLabel", "upstreamRevision", "tailoringNote", "releaseDate", "isActive", "description", "createdAt", "updatedAt")\n` +
     `VALUES (\n` +
     `  ${esc(scheme.versionRowId)},\n` +
     `  ${esc(row.version)},\n` +
@@ -203,7 +185,7 @@ export function writeControlFamiliesSql(
     .join(",\n");
   const sql =
     header("03-control-families.sql", note) +
-    `INSERT INTO "ControlFamily" ("id", "name", "sortOrder")\nVALUES\n${rows}\nON CONFLICT ("id") DO NOTHING;\n`;
+    `INSERT INTO "${LINE.tables.family}" ("id", "name", "sortOrder")\nVALUES\n${rows}\nON CONFLICT ("id") DO NOTHING;\n`;
   writeFileSync(join(outputDir, "03-control-families.sql"), sql);
 }
 
@@ -220,15 +202,15 @@ export function writeControlsSql(
     return (
       `  (${esc(id)}, ${esc(c.controlNumber)}, ${esc(c.controlName)}, ${esc(c.guidance)}, ` +
       `${esc(c.oscalId)}, ${esc(c.sortId)}, NULL, NULL, ${textArray(c.baselineLabels)}, ` +
-      `${textArray(c.relatedControls)}, NULL, ${esc(c.familyId)}, ${esc(scheme.versionRowId)}, ` +
+      `${textArray(c.relatedControls)}, ${esc(c.familyId)}, ${esc(scheme.versionRowId)}, ` +
       `${esc(SYSTEM_USER_ID)}, ${esc(SYSTEM_USER_ID)}, NOW(), NOW())`
     );
   });
   const sql =
     header("04-controls.sql", `${note}\n-- ${controls.length} controls`) +
-    `-- reviewFrequency, assessmentFrequency and referencePolicy are NULL:\n` +
+    `-- reviewFrequency and assessmentFrequency are NULL:\n` +
     `-- the stock catalog states none of them. A tailoring authority fills them.\n` +
-    `INSERT INTO "NistControl" ("id", "controlNumber", "controlName", "discussion", "oscalId", "sortId", "reviewFrequency", "assessmentFrequency", "baselineLabels", "relatedControls", "referencePolicy", "controlFamilyId", "nistVersionId", "createdById", "updatedById", "createdAt", "updatedAt")\n` +
+    `INSERT INTO "${LINE.tables.control}" ("id", "controlNumber", "controlName", "discussion", "oscalId", "sortId", "reviewFrequency", "assessmentFrequency", "baselineLabels", "relatedControls", "controlFamilyId", "nistVersionId", "createdById", "updatedById", "createdAt", "updatedAt")\n` +
     `VALUES\n${rows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`;
   writeFileSync(join(outputDir, "04-controls.sql"), sql);
 }
@@ -257,7 +239,7 @@ export function writeParentRefsSql(
       );
     }
     updates.push(
-      `  UPDATE "NistControl" SET "parentControlId" = ${esc(controlId(parentNumber, scheme.token))} WHERE "id" = ${esc(controlId(c.controlNumber, scheme.token))};`,
+      `  UPDATE "${LINE.tables.control}" SET "parentControlId" = ${esc(controlId(parentNumber, scheme.token))} WHERE "id" = ${esc(controlId(c.controlNumber, scheme.token))};`,
     );
   }
 
@@ -303,7 +285,7 @@ export function writeControlPartsSql(
   const sql =
     header("06-control-parts.sql", `${note}\n-- ${rows.length} parts`) +
     (rows.length > 0
-      ? `INSERT INTO "ControlPart" ("id", "oscalPartId", "label", "name", "prose", "sortOrder", "parentPartId", "nistControlId")\nVALUES\n${rows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`
+      ? `INSERT INTO "${LINE.tables.part}" ("id", "oscalPartId", "label", "name", "prose", "sortOrder", "parentPartId", "nistControlId")\nVALUES\n${rows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`
       : "-- No statement parts in this catalog.\n");
   writeFileSync(join(outputDir, "06-control-parts.sql"), sql);
 }
@@ -379,11 +361,11 @@ export function writeAssessmentProceduresSql(
     `-- partId is NULL when the determination assesses the control's root statement rather than a lettered item.\n` +
     `--\n${methodGapLines(gaps)}\n` +
     (objectiveRows.length > 0
-      ? `INSERT INTO "AssessmentObjective" ("id", "cprtIdentifier", "text", "sortOrder", "nistControlId", "partId")\nVALUES\n${objectiveRows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`
+      ? `INSERT INTO "${LINE.tables.assessmentObjective}" ("id", "cprtIdentifier", "text", "sortOrder", "nistControlId", "partId")\nVALUES\n${objectiveRows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`
       : "-- No determination statements.\n") +
     "\n" +
     (methodRows.length > 0
-      ? `INSERT INTO "AssessmentMethod" ("id", "cprtIdentifier", "method", "text", "nistControlId")\nVALUES\n${methodRows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`
+      ? `INSERT INTO "${LINE.tables.assessmentMethod}" ("id", "cprtIdentifier", "method", "text", "nistControlId")\nVALUES\n${methodRows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`
       : "-- No assessment method entries.\n");
   writeFileSync(join(outputDir, "08-assessment-procedures.sql"), sql);
 }
@@ -446,7 +428,7 @@ export function writeWithdrawnControlsSql(
       );
     }
     updates.push(
-      `  UPDATE "NistControl" SET "parentControlId" = ${esc(controlId(parentNumber, scheme.token))} WHERE "id" = ${esc(controlId(c.controlNumber, scheme.token))};`,
+      `  UPDATE "${LINE.tables.control}" SET "parentControlId" = ${esc(controlId(parentNumber, scheme.token))} WHERE "id" = ${esc(controlId(c.controlNumber, scheme.token))};`,
     );
   }
   const sql =
@@ -454,7 +436,7 @@ export function writeWithdrawnControlsSql(
       "15-withdrawn-controls.sql",
       `${note}\n-- ${withdrawn.length} withdrawn controls, ${updates.length} of them enhancements`,
     ) +
-    `INSERT INTO "NistControl" ("id", "controlNumber", "controlName", "discussion", "oscalId", "sortId", "baselineLabels", "relatedControls", "status", "controlFamilyId", "nistVersionId", "createdById", "updatedById", "createdAt", "updatedAt")\n` +
+    `INSERT INTO "${LINE.tables.control}" ("id", "controlNumber", "controlName", "discussion", "oscalId", "sortId", "baselineLabels", "relatedControls", "status", "controlFamilyId", "nistVersionId", "createdById", "updatedById", "createdAt", "updatedAt")\n` +
     `VALUES\n${rows.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n\n` +
     (updates.length > 0 ? updates.join("\n") + "\n" : "");
   writeFileSync(join(outputDir, "15-withdrawn-controls.sql"), sql);
@@ -510,7 +492,7 @@ export function writeLineageSql(
       `${note}\n-- ${rows.length} rows: ${count("INCORPORATED_INTO")} incorporated into, ${count("MOVED_TO")} moved to, ${count("ADDED")} added, ${count("DROPPED")} dropped`,
     ) +
     (values.length > 0
-      ? `INSERT INTO "ControlLineage" ("id", "nistVersionId", "controlNumber", "kind", "relatedControlNumber", "relatedPartOscalId", "release", "sinceRelease", "controlId", "relatedControlId", "relatedPartId", "createdAt")\n` +
+      ? `INSERT INTO "${LINE.tables.lineage}" ("id", "nistVersionId", "controlNumber", "kind", "relatedControlNumber", "relatedPartOscalId", "release", "sinceRelease", "controlId", "relatedControlId", "relatedPartId", "createdAt")\n` +
         `VALUES\n${values.join(",\n")}\nON CONFLICT ("id") DO NOTHING;\n`
       : "-- No lineage in this catalog.\n");
   writeFileSync(join(outputDir, "16-control-lineage.sql"), sql);

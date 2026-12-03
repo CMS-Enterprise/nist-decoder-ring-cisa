@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { probeAll, reportLive } from "../../../scripts/check-links/report.js";
 import { dedupeByUrl } from "../../../scripts/check-links/results.js";
-import type { OscalCatalog } from "../catalog/types.js";
+import type { OscalCatalog } from "../nist-catalog/types.js";
 import { extractCatalogUrls } from "./lib/catalog.js";
 import { todayUtc, toLiveResultsCsv } from "./lib/live-results.js";
 import { parseOverrides } from "./lib/resolve.js";

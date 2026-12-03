@@ -81,6 +81,11 @@ function renderPage(searchParams = "") {
 }
 
 const downloadLink = () => screen.getByRole("link", { name: /Download/ });
+// The visible status line, and the hidden region that announces its results.
+const statusLine = () =>
+  document.querySelector<HTMLElement>('p[tabindex="-1"]')!;
+const announced = () =>
+  document.querySelector<HTMLElement>('.sr-only[aria-live="polite"]')!;
 const lastUrl = (spy: ReturnType<typeof renderPage>) =>
   spy.mock.calls.at(-1)?.[0].searchParams;
 
@@ -100,7 +105,8 @@ describe("ExportPage", () => {
     expect(params.get("family")).toBe("AC");
     expect(params.get("pick")).toBe("AC-02");
     expect(params.get("format")).toBe("docx");
-    expect(screen.getByText("12 controls")).toBeInTheDocument();
+    expect(within(statusLine()).getByText("12 controls")).toBeInTheDocument();
+    expect(announced()).toHaveTextContent("12 controls");
   });
 
   it("counts the download's controls, leaving out what only changes their content", async () => {
@@ -131,7 +137,9 @@ describe("ExportPage", () => {
       },
     });
     renderPage("?pick=ZZ-99");
-    expect(screen.getByText("No control matches ZZ-99.")).toBeInTheDocument();
+    expect(
+      within(statusLine()).getByText("No control matches ZZ-99."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Download/ })).toBeDisabled();
   });
 
@@ -146,7 +154,7 @@ describe("ExportPage", () => {
     });
     renderPage();
     expect(
-      screen.getByText("This link's selection isn't valid."),
+      within(statusLine()).getByText("This link's selection isn't valid."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/too_big/)).toBeNull();
   });
@@ -161,7 +169,7 @@ describe("ExportPage", () => {
     async (query, key) => {
       const spy = renderPage(query);
       expect(
-        screen.getByText(new RegExp(`isn't valid \\(${key}\\)`)),
+        within(statusLine()).getByText(new RegExp(`isn't valid \\(${key}\\)`)),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Download/ })).toBeDisabled();
       const [, options] = mockCount.mock.calls.at(-1)! as [
@@ -174,6 +182,7 @@ describe("ExportPage", () => {
       const onFocus = (e: FocusEvent) => {
         readOnArrival = (e.target as HTMLElement).textContent ?? "";
       };
+      const announcer = announced();
       document.addEventListener("focusin", onFocus);
       try {
         await act(async () => {
@@ -185,8 +194,12 @@ describe("ExportPage", () => {
       }
       // The button is gone, so focus is on the status line beside the download, which
       // already reads the cleared selection rather than the refusal.
-      expect(document.activeElement).toHaveAttribute("aria-live", "polite");
+      expect(document.activeElement).toBe(statusLine());
       expect(readOnArrival).not.toMatch(/isn't valid/);
+      // Read on focus, so not live as well; the announcer starts afresh, holding what
+      // the line already says rather than announcing it again.
+      expect(statusLine()).not.toHaveAttribute("aria-live");
+      expect(announced()).not.toBe(announcer);
     },
   );
 
@@ -197,7 +210,9 @@ describe("ExportPage", () => {
       isPlaceholderData: true,
     });
     renderPage("?family=AC");
-    expect(screen.getByText("Counting…")).toBeInTheDocument();
+    expect(statusLine()).toHaveTextContent("Counting…");
+    // Only results are announced; "Counting…" is read when the line has focus.
+    expect(announced()).toBeEmptyDOMElement();
     expect(screen.getByRole("button", { name: /Download/ })).toBeDisabled();
   });
 
@@ -209,7 +224,7 @@ describe("ExportPage", () => {
     });
     renderPage();
     expect(
-      screen.getByText(
+      within(statusLine()).getByText(
         "The control count is unavailable. Try again in a few minutes.",
       ),
     ).toBeInTheDocument();
@@ -292,7 +307,7 @@ describe("ExportPage", () => {
     mockCount.mockReturnValue({ data: { count: 0 }, isFetching: false });
     renderPage("?q=nothing-matches");
     expect(
-      screen.getByText("This selection has no controls."),
+      within(statusLine()).getByText("This selection has no controls."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Download/ })).toBeDisabled();
     expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();

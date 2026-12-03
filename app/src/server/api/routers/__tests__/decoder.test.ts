@@ -349,6 +349,26 @@ describe("decoder.searchControls", () => {
     expect(result.hits[0]!.controlNumber).toBe("AC-99");
   });
 
+  it("matches the control text the modal renders, and no other column", async () => {
+    // The control section's number, name, statement prose and discussion, and the
+    // mapping's function. With no guidance hits, those five clauses are the whole OR.
+    mockDb.nistControl.findMany.mockResolvedValue([]);
+
+    await caller().decoder.searchControls({ q: "account" });
+
+    const contains = { contains: "account", mode: "insensitive" };
+    const [args] = mockDb.nistControl.findMany.mock.calls[0] as [
+      { where: { OR: unknown[] } },
+    ];
+    expect(args.where.OR).toEqual([
+      { controlNumber: contains },
+      { controlName: contains },
+      { discussion: contains },
+      { parts: { some: { prose: contains } } },
+      { ztMapping: { function: contains } },
+    ]);
+  });
+
   it("issues the ZTMM guidance prefetch before matching controls", async () => {
     // The ZT-section search resolves matching guidance rows first; this guards that the
     // guidance findMany participates in the query (its hits feed the control where-OR).

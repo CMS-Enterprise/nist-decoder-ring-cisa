@@ -219,6 +219,8 @@ export default function SearchTypeahead({
           value={text}
           onChange={(e) => {
             setText(e.target.value);
+            // A mark belongs to the results it was made on, not the term on its way.
+            setActive(-1);
             picked.current = false;
             setOpen(true);
           }}
@@ -255,7 +257,7 @@ export default function SearchTypeahead({
             : {})}
           className="border-border-strong bg-surface text-ink placeholder:text-ink-muted focus:border-accent w-full rounded-lg border px-3 py-1.5 text-sm"
         />
-        {listed && rows.length === 0 && (
+        {listed && results && rows.length === 0 && (
           <p
             role="status"
             className="border-border bg-surface text-ink-muted absolute z-30 mt-1 w-full rounded-lg border px-3 py-2 text-sm shadow-lg"

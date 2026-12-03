@@ -73,10 +73,7 @@ function LinkAnchor({ link }: { link: RenderedLink }) {
           </span>
         )}
         {link.citation && (
-          <span
-            className="text-ink-muted line-clamp-2 block text-xs font-normal"
-            title={link.citation}
-          >
+          <span className="text-ink-muted block text-xs font-normal">
             {link.citation}
           </span>
         )}

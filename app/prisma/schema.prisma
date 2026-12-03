@@ -23,13 +23,6 @@ enum AuthorityLevel {
   reference // External partner docs - informational
 }
 
-enum EntityType {
-  partner // a partner team
-  tool // a platform or service
-  team // an internal team
-  agency // a parent agency
-}
-
 // Zero Trust pillars, per the CISA Zero Trust Maturity Model
 enum ZTPillar {
   IDENTITY // Identity pillar
@@ -191,7 +184,6 @@ model NistControl {
   assessmentFrequency String? // "Three (3) Years"
   baselineLabels      String[] // PostgreSQL array: ["Low", "Moderate", "High"]
   relatedControls     String[] // PostgreSQL array: ["IA-1", "PM-9", "PM-24"]
-  referencePolicy     String?       @db.Text // Legal/compliance references
   status              ControlStatus @default(LIVE)
 
   // Family relation
@@ -221,12 +213,11 @@ model NistControl {
   referenceLinks       NistControlLink[] // Reference documents for this control, via the junction
   parts                ControlPart[]
   parameters           ControlParameter[]
-  ztMapping            ZeroTrustMapping?           @relation("ControlToZTMapping") // One-to-one: a control may have a ZT mapping
-  externalEntities     NistControlExternalEntity[]
+  ztMapping            ZeroTrustMapping?     @relation("ControlToZTMapping") // One-to-one: a control may have a ZT mapping
   assessmentObjectives AssessmentObjective[] // SP 800-53A determination statements
   assessmentMethods    AssessmentMethod[] // SP 800-53A examine / interview / test entries
-  lineage              ControlLineage[]            @relation("LineageOf") // what the catalog records about this control
-  lineageFrom          ControlLineage[]            @relation("LineageTo") // withdrawn controls whose content this one took
+  lineage              ControlLineage[]      @relation("LineageOf") // what the catalog records about this control
+  lineageFrom          ControlLineage[]      @relation("LineageTo") // withdrawn controls whose content this one took
 
   @@unique([controlNumber, nistVersionId]) // Same control can exist in multiple versions
   @@index([controlFamilyId, nistVersionId])
@@ -599,56 +590,6 @@ model DataSource {
   @@index([isActive])
 }
 
-// ===== EXTERNAL ENTITIES =====
-
-model ExternalEntity {
-  id          String     @id @default(cuid())
-  provider    String     @unique // Short code for the partner team or service
-  name        String // Full name: "Security Operations Team"
-  entityType  EntityType
-  description String?    @db.Text
-  contactInfo String?
-  websiteUrl  String?
-
-  // Audit trail
-  createdById String
-  createdBy   User    @relation("ExternalEntityCreatedBy", fields: [createdById], references: [id])
-  updatedById String?
-  updatedBy   User?   @relation("ExternalEntityUpdatedBy", fields: [updatedById], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  controlMappings NistControlExternalEntity[]
-
-  @@index([entityType])
-}
-
-// Junction table: which External Entities provide which controls
-model NistControlExternalEntity {
-  id               String  @id @default(cuid())
-  nistControlId    String
-  externalEntityId String
-  inheritanceType  String? // "Full Coverage", "Partial", "Tool Support", "Consultation"
-  coverageDetails  String? @db.Text // Detailed explanation of what entity provides
-  isRecommended    Boolean @default(false) // Highlight in UI as preferred option
-  notes            String? @db.Text
-
-  // Audit trail
-  createdById String
-  createdBy   User   @relation("ExternalEntityMappingCreatedBy", fields: [createdById], references: [id])
-
-  createdAt DateTime @default(now())
-
-  nistControl    NistControl    @relation(fields: [nistControlId], references: [id], onDelete: Cascade)
-  externalEntity ExternalEntity @relation(fields: [externalEntityId], references: [id], onDelete: Cascade)
-
-  @@unique([nistControlId, externalEntityId])
-  @@index([nistControlId])
-  @@index([externalEntityId])
-  @@index([isRecommended])
-}
-
 // ===== T3 STACK EXAMPLE MODEL =====
 // Kept temporarily for existing tRPC router compatibility
 
@@ -708,17 +649,14 @@ model User {
   posts Post[]
 
   // Audit trail reverse relations (for querying "all controls created by user X")
-  nistControlsCreated     NistControl[]               @relation("NistControlCreatedBy")
-  nistControlsUpdated     NistControl[]               @relation("NistControlUpdatedBy")
-  ztMappingsCreated       ZeroTrustMapping[]          @relation("ZTMappingCreatedBy")
-  ztMappingsUpdated       ZeroTrustMapping[]          @relation("ZTMappingUpdatedBy")
-  ztmmGuidanceCreated     ZTMMGuidance[]              @relation("ZTMMGuidanceCreatedBy")
-  ztmmGuidanceUpdated     ZTMMGuidance[]              @relation("ZTMMGuidanceUpdatedBy")
-  externalEntitiesCreated ExternalEntity[]            @relation("ExternalEntityCreatedBy")
-  externalEntitiesUpdated ExternalEntity[]            @relation("ExternalEntityUpdatedBy")
-  dataSourcesCreated      DataSource[]                @relation("DataSourceCreatedBy")
-  dataSourcesUpdated      DataSource[]                @relation("DataSourceUpdatedBy")
-  entityMappingsCreated   NistControlExternalEntity[] @relation("ExternalEntityMappingCreatedBy")
+  nistControlsCreated NistControl[]      @relation("NistControlCreatedBy")
+  nistControlsUpdated NistControl[]      @relation("NistControlUpdatedBy")
+  ztMappingsCreated   ZeroTrustMapping[] @relation("ZTMappingCreatedBy")
+  ztMappingsUpdated   ZeroTrustMapping[] @relation("ZTMappingUpdatedBy")
+  ztmmGuidanceCreated ZTMMGuidance[]     @relation("ZTMMGuidanceCreatedBy")
+  ztmmGuidanceUpdated ZTMMGuidance[]     @relation("ZTMMGuidanceUpdatedBy")
+  dataSourcesCreated  DataSource[]       @relation("DataSourceCreatedBy")
+  dataSourcesUpdated  DataSource[]       @relation("DataSourceUpdatedBy")
 }
 
 model VerificationToken {

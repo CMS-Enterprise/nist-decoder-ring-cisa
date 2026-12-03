@@ -12,6 +12,7 @@ import {
   compareVersions,
   isDowngrade,
   checkRepoConsistency,
+  checkCodeJsonVersion,
   checkDeploySafety,
   isOverridableByAllowDowngrade,
   type Finding,
@@ -104,6 +105,27 @@ describe("checkRepoConsistency", () => {
         { env: "prod", committed: "v0.1.11" },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("checkCodeJsonVersion", () => {
+  it("errors when code.json states another version than app/package.json", () => {
+    const findings = checkCodeJsonVersion("0.1.18", "0.1.17");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      severity: "error",
+      code: "CODE_JSON_VERSION_MISMATCH",
+    });
+    expect(findings[0]!.message).toContain("0.1.17");
+    expect(findings[0]!.message).toContain("0.1.18");
+  });
+
+  it("is silent when the two agree", () => {
+    expect(checkCodeJsonVersion("0.1.17", "0.1.17")).toEqual([]);
+  });
+
+  it("is silent when the repo has no code.json", () => {
+    expect(checkCodeJsonVersion("0.1.17", undefined)).toEqual([]);
   });
 });
 

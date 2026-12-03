@@ -1,24 +1,21 @@
-# ZT Decoder Ring
+# Zero Trust Decoder Ring
 
-A visual crosswalk from the NIST SP 800-53 Rev 5 security and privacy controls to the CISA Zero Trust Maturity Model, built for security and compliance teams at any federal agency.
+## About the Project
 
-## Overview
+This repository hosts the Zero Trust Decoder Ring, an open-source, three-tier web application maintained by the Centers for Medicare & Medicaid Services. It gives security and compliance teams at any federal agency a visual crosswalk from the NIST SP 800-53 Rev 5.2.0 security and privacy controls to the CISA Zero Trust Maturity Model 2.0.
 
-NIST SP 800-53 says what a system must do. The CISA Zero Trust Maturity Model describes how an agency's capabilities mature across five pillars and three cross-cutting capabilities. Decoder Ring puts the two side by side: open any control, read the catalog's own statement and discussion, and see which Zero Trust pillar, function and maturity stage the control supports, with the guidance and references for that stage.
+Open any control to read the catalog's own statement and discussion beside the Zero Trust pillars, functions and maturity stages it supports, with the guidance and references for each stage.
 
-## The problem
+## What it does
 
-- **The catalog states requirements, not Zero Trust outcomes.** A control's statement rarely names the pillar or the maturity stage it advances.
-- **The guidance lives in several places.** The maturity model, OMB's zero trust strategy memorandum (M-22-09) and CISA's supporting guides are separate documents, each organised its own way.
-- **Static documents do not answer "where does this control fit?"** Answering it means reading across all of them, one control at a time.
-
-## What Decoder Ring does
-
-- **Maps controls to the maturity model.** Each mapped control carries its pillars, functions and maturity stages, and the guidance for each.
-- **Shows the whole catalog at once.** A "layer cake" of the 20 control families, coloured by whether a control, or only its enhancements, is mapped.
-- **Filters and searches.** By Zero Trust status, by baseline (Low, Moderate, High, Privacy), and by control number, name or text.
+- **Shows the whole catalog at once.** A "layer cake" of the 20 control families and their 300 base controls, each chip coloured by where its Zero Trust mapping sits: on the base control, on the base and its enhancements, only on its enhancements, or nowhere.
 - **Keeps the catalog's own words.** Statements, discussion, parameters and baselines come from NIST's published OSCAL catalog, and each control shows its SP 800-53A assessment procedures.
+- **Maps controls to the maturity model.** Each mapped control carries its pillars, functions and maturity stages, CISA's designation for each, and the guidance for each stage. Each enhancement has its own tab.
+- **Follows withdrawn controls.** Withdrawn controls stay off the cake but open by link, or from search with **Search withdrawn controls** ticked, and name the controls that took their content where the catalog gives one.
 - **Cites its sources.** One pane lists the references the catalog cites; the other lists the Zero Trust references chosen for that control.
+- **Filters and searches.** Filter by Zero Trust status, pillar, maturity, designation, baseline (Low, Moderate, High, Privacy) and family, and search by control number, name or text. Every filter and the open control are kept in the URL, so a view can be shared as a link.
+- **Exports.** **Export** above the cake opens the Export page, which downloads any selection, from one control to the whole catalog, as XLSX or DOCX.
+- **Light and dark themes**, and **sign-in only when configured**: with no OIDC issuer set, the app is anonymous and read-only ([auth-setup.md](docs/runbooks/auth-setup.md)).
 
 ## Who it is for
 
@@ -26,202 +23,227 @@ NIST SP 800-53 says what a system must do. The CISA Zero Trust Maturity Model de
 - **System owners and assessors** who need the catalog text and the maturity-model view in one place.
 - **Agency Zero Trust programs** looking for one consistent reading of where each control lands in the model.
 
+NIST SP 800-53 says what a system must do; the CISA Zero Trust Maturity Model describes how an agency's capabilities mature. The guidance that connects them is spread across separate documents, each organised its own way, and the Decoder Ring puts it beside each control.
+
 ## The catalog in this build
 
 | What | Count |
-|---|---|
+| --- | --- |
 | Control families | 20 |
 | Controls | 1,014 live: 300 base controls and 714 enhancements |
 | Withdrawn controls | 182; the 180 the catalog gives a successor show the controls that took their content |
 | Controls with a Zero Trust mapping | 345 |
 
-## Project Structure
+## Quick start
 
-```
-.
-├── app/                    # Next.js application (UI, tRPC API, Prisma schema and seed)
-│   └── prisma/
-│       ├── sources/              # Inputs, never generated: the NIST catalog, the Zero Trust mapping, link registries
-│       ├── generators/           # Code: catalog/, zt-overlay/, reference-links/, zt-reference-links/, shared/
-│       ├── reports/              # What each generator reports (tuples, findings, link registries)
-│       └── seed-sql/nist-800-53/ # Generated seed, loaded in file order
-├── backend/                # Placeholder for future jobs and Lambda functions
-├── docs/
-│   ├── architecture/       # Architecture and decision records
-│   ├── runbooks/           # Operational runbooks
-│   └── scripts/            # One page per script
-├── infra/                  # Terraform: bootstrap, environments (dev, prod), modules
-└── scripts/                # Repository checks and utilities
-```
-
-## Technology Stack
-
-This project uses the **T3-app framework**, an opinionated, type-safe toolchain for full-stack development.
-
-### Application
-- **Next.js** and **React**: the UI, with server-side rendering
-- **TypeScript**: strict mode across the codebase
-- **Tailwind CSS**: styling
-- **tRPC**: an end-to-end type-safe API
-- **Prisma** with **PostgreSQL**: the catalog, the mappings and the references
-- **Auth.js**: sign-in wiring; see [auth-strategy.md](docs/architecture/auth-strategy.md)
-
-### Hosting
-- **AWS ECS on Fargate** behind an **Application Load Balancer** and **AWS WAF**
-- **PostgreSQL** 16 on Amazon RDS
-- **Terraform** for all infrastructure
-
-## Getting Started
-
-### 🐳 Docker Environments
-
-This project runs the app four ways, in two port bands (3XXX for the dev server, 13XXX for the containers; see `docs/architecture/docker-environments.md`):
-- **Local Development** (port 3000): `make dev` - Fastest, runs on your machine
-- **Local Development with the inspector** (port 3001, inspector 3002): `make dev-debug` - The same, with the Node inspector for an editor to attach to
-- **Containerized** (port 13000): `make container-up` - The hardened image that ships to AWS, run locally ("test what you ship")
-- **Debug container** (port 13001): `make container-debug` - Local-only dev-shell image with hot reload; never deployed
-
-**Check current environment:** `make check-env` · **The commands to run by hand:** `make help`
-
-📖 **[Complete Docker Environments Guide](docs/architecture/docker-environments.md)** - Detailed setup, troubleshooting, and workflows
-
-### Prerequisites
-
-- **Node.js 24+ installed** (required)
-- **Docker installed and running** (for local database)
-- **Yarn 1.22.5 or later, or Corepack** (package manager): either runs the Yarn 4 release committed under `app/.yarn/releases`
-- **Make installed** (for running commands)
-- **Python 3 installed** (the seed check that runs before every seed is a Python script)
-
-### First-Time Setup
-
-**Single command setup (recommended):**
+You need Node.js 24 or later, Docker (running), Make, Python 3, and Yarn 1.22.5 or later or Corepack (`corepack enable`). Either runs the Yarn 4 release committed under `app/.yarn/releases`. The two containers and `make pre-push` build on, or scan, Docker Hardened Images, so they need `docker login dhi.io` once, with a Docker account; `make pre-push` also needs Trivy.
 
 ```bash
-git clone <repository-url>
+git clone <this repository's URL>
 cd nist-decoder-ring-cisa
-make setup
+make preflight   # checks Node, Yarn and Docker; a terraform or AWS warning only matters for deploys
+make setup       # Postgres on :5439, yarn install, app/.env with an AUTH_SECRET, migrations, the seed check, then the seed
+make dev         # the dev server with hot reload
 ```
 
-This will:
-1. Start PostgreSQL database (Docker on port 5439)
-2. Install all dependencies, and point git at the repository's hooks in `.husky/` (set `HUSKY=0` to skip that)
-3. Copy `.env.example` to `.env`
-4. Run Prisma migrations
-5. Seed the database with the NIST SP 800-53 Rev 5 catalog (1,014 live controls and 182 withdrawn) and its Zero Trust overlay
+Open http://localhost:3000. The header reads **Control Families** and **300 controls**: the 714 enhancements sit on their base controls' tabs, and the 182 withdrawn controls open from search or a link. Click a chip to open its control.
 
-**Then start development:**
+For a guided tour of every feature, built on five controls, see [docs/Demo.md](docs/Demo.md).
+
+## Run it locally
+
+The app runs four ways locally: the dev server and its inspector variant on your machine, and two containers in Docker. All four share one Postgres container on `localhost:5439`.
+
+| Mode | Command | URL | Use it for |
+| --- | --- | --- | --- |
+| Dev server | `make dev` | http://localhost:3000 | Daily work, with hot reload |
+| Dev server with the inspector | `make dev-debug` | http://localhost:3001 (inspector on 3002) | Attaching an editor's debugger |
+| Hardened image | `make container-up` | http://localhost:13000 | Testing the image that ships: no shell, production dependencies only |
+| Debug container | `make container-debug` | http://localhost:13001 | A shell and hot reload inside a container; local only, never deployed |
+
+`make local-status` shows what this repository is running, in every worktree. `make local-stop` stops the dev servers and app containers and leaves the database running; `make db-down` stops the database too. The [Docker environments guide](docs/architecture/docker-environments.md) covers port bands, telling the modes apart, and common issues.
+
+## Everyday commands
 
 ```bash
-make dev
-# App available at http://localhost:3000
+make pre-push          # the base-image scan, then lint, typecheck, unit tests with the coverage floor, and the seed and schema checks
+make test-integration  # the integration suite, against a throwaway Postgres
+make test-browser      # the browser flows, accessibility scan and HTTP checks, against the built app
+make db-reset          # drop this checkout's local database and rebuild it from the migrations and seed
+make db-generate       # regenerate the Prisma client, after switching branches or pulling a schema change
+make help              # every workflow and destructive reset, grouped by stage
 ```
 
-### Daily Development
+[docs/testing.md](docs/testing.md) lists each test area, how to run it, and where a new test goes. Prisma client errors after a branch switch are covered in the [Prisma troubleshooting runbook](docs/runbooks/prisma-client-troubleshooting.md).
 
-```bash
-cd nist-decoder-ring-cisa
-make dev        # Starts database + Next.js dev server
-# Work on code... hot-reload enabled
-# Ctrl+C when done
-make db-down    # Stop database
-```
+## Where the data comes from
 
-### Additional Commands
-
-```bash
-make help          # The workflows and the destructive resets
-make check-env     # Check which Docker environment is running
-make db-seed       # Re-seed the database (1,014 live controls, 182 withdrawn)
-make db-studio     # Browse database visually
-make app-check     # Run lint + typecheck
-make container-up  # Run the hardened shipping image locally (:13000)
-```
-
-For complete Docker commands and workflows, see [Docker Environments Guide](docs/architecture/docker-environments.md).
-
-### Prisma Client Regeneration
-
-**When you might need to regenerate Prisma Client:**
-- After pulling changes that modify the database schema
-- After switching branches, since `app/generated/` is not committed
-- If a query or a type names a model or field the client does not have
-
-**Quick fix:**
-```bash
-make db-generate  # Regenerates the client, and nothing else
-```
-
-📖 **[Prisma Troubleshooting Runbook](docs/runbooks/prisma-client-troubleshooting.md)** - Complete guide for Prisma issues
-
-📖 **[Reference links: how each pane's references are kept current](docs/architecture/reference-links.md)** — the catalog's citations and the Zero Trust references mapped per control, with the refresh runbook, `docs/runbooks/refresh-reference-links.md`.
-
-**Note:** Most make commands (`make setup`, `make container-build`) handle Prisma generation automatically. Manual regeneration is rarely needed.
-
-### Manual Setup (if needed)
-
-```bash
-make db-up
-cd app
-cp .env.example .env
-yarn install
-yarn prisma migrate deploy
-SEED_CATALOG=nist-800-53 yarn prisma db seed
-yarn dev
-```
-
-See `app/README.dev.md` for detailed development documentation.
-
-## Data Sources
-
-The catalog and its references come from public sources, and each catalog seed file records the source file and revision it was generated from.
+The catalog and its references come from public sources, and each catalog seed file records the source file and revision it was generated from. The seed is loaded in file order from `app/prisma/seed-sql/nist-800-53/`.
 
 - **[NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)**: the controls with their statements, discussion, parameters and baselines, from NIST's published OSCAL catalog ([usnistgov/oscal-content](https://github.com/usnistgov/oscal-content)).
 - **[NIST SP 800-53A Rev 5](https://csrc.nist.gov/pubs/sp/800/53/a/r5/final)**: the assessment procedures for each control.
 - **[CISA Zero Trust Maturity Model](https://www.cisa.gov/zero-trust-maturity-model)**: the pillars, functions and maturity stages each mapping uses.
-- **[CISA's Zero Trust Maturity Model control mapping](https://www.cisa.gov/zero-trust-maturity-model)** to NIST SP 800-53 Rev 5, as CISA published it: which pillars, functions and maturity stages each control maps to, with CISA's designations, generated into the seed by `app/prisma/generators/zt-overlay/`.
-- **The Zero Trust guidance** shown for each pillar and function is this project's own text, written around the maturity model's stages and hand-maintained in `app/prisma/seed-sql/nist-800-53/12-ztmm-guidance-updated.sql`. It is not taken from a published source.
+- **CISA's Zero Trust Maturity Model control mapping** to NIST SP 800-53 Rev 5, as CISA published it: which pillars, functions and maturity stages each control maps to, with CISA's designations. `make zt-overlay` generates it into the seed.
+- **The Zero Trust guidance** shown for each pillar and function is this project's own text, written around the maturity model's stages and hand-maintained in `12-ztmm-guidance-updated.sql`. It is not taken from a published source.
 - **[OMB M-22-09](https://www.whitehouse.gov/wp-content/uploads/2022/01/M-22-09.pdf)** and CISA's supporting guides: the Zero Trust references cited for each control.
 
-The pipeline from source files to seed SQL is described in [data-pipeline.md](docs/architecture/data-pipeline.md).
+[data-pipeline.md](docs/architecture/data-pipeline.md) covers the pipeline from source files to seed SQL, [reference-links.md](docs/architecture/reference-links.md) how each pane's references are kept current, and [withdrawn-controls.md](docs/architecture/withdrawn-controls.md) how withdrawn controls and their successors are seeded.
 
-## Development Standards
+## Repository Structure
 
-- **Type Safety**: All code must pass TypeScript strict mode checks
-- **Database Migrations**: Use Prisma migrations for all schema changes
-- **Code Review**: All changes require peer review before merge
-- **Testing**: Unit tests required for all business logic; `make ci-test` enforces the coverage floors (95% lines and statements, 90% functions, 88% branches). [docs/testing.md](./docs/testing.md) lists the test areas, how to run each, and where a new test goes
+```
+.
+├── .github/                # Issue forms, the pull request template, CODEOWNERS, Dependabot, and the gates as commented-out workflows
+├── app/                    # Next.js application (UI, tRPC API, Prisma schema and seed)
+│   └── prisma/
+│       ├── sources/              # Inputs, never generated: the NIST catalog, the Zero Trust mapping, link registries
+│       ├── generators/           # Code: nist-catalog/, zt-overlay/, reference-links/, zt-reference-links/, shared/
+│       ├── reports/              # What each generator reports (tuples, findings, link registries)
+│       └── seed-sql/nist-800-53/ # Generated seed, loaded in file order
+├── backend/                # The Lambda that redeploys the app after a database secret rotates
+├── docs/
+│   ├── architecture/       # How the app, its data and its deployment fit together
+│   ├── runbooks/           # Operational runbooks
+│   └── scripts/            # One page per script
+├── infra/                  # Terraform: bootstrap, environments (dev, prod), modules
+├── scripts/                # Repository checks and utilities
+└── security/               # VEX statements for image-scan findings assessed as not affecting the image
+```
 
-## Roadmap
+## Built with
 
-### Current
-- ✓ Control navigation with the visual "layer cake"
-- ✓ A Zero Trust mapping per control, with guidance for each maturity stage
-- ✓ The catalog's references and the Zero Trust references per control
-- ✓ Filters by status and baseline, and search
-- ✓ Export of any selection, from one control to the whole catalog, as XLSX or DOCX
+- **Next.js** (App Router) and **React**, in **TypeScript** strict mode, styled with **Tailwind CSS**
+- **tRPC** for an end-to-end type-safe API
+- **Prisma** with **PostgreSQL** 16
+- **Auth.js** for optional OIDC sign-in ([auth-strategy.md](docs/architecture/auth-strategy.md))
+- **Vitest** for unit and integration tests, and **Playwright** for the browser flows
+- **Terraform** for the AWS deployment: ECS on Fargate, an Application Load Balancer and RDS for PostgreSQL ([aws-deployment.md](docs/architecture/aws-deployment.md))
 
-### Future Iterations
-- **More control catalogs.** The catalog is a first-class dimension of the data model, so another catalog arrives as data rather than as a fork of the application.
-- **New editions of CISA's mapping.** Take in each corrected or extended edition CISA publishes; Standard authors no mapping of its own, so coverage follows CISA's.
+## Documentation Index
 
-## Contributing
+| To… | Read |
+| --- | --- |
+| Tour every feature | [docs/Demo.md](docs/Demo.md) |
+| Develop day to day: environment variables, the database, releases | [app/README.dev.md](app/README.dev.md) |
+| Choose how to run the app locally | [docs/architecture/docker-environments.md](docs/architecture/docker-environments.md) |
+| Run and write tests | [docs/testing.md](docs/testing.md) |
+| Understand the data and the seed pipeline | [docs/architecture/data-pipeline.md](docs/architecture/data-pipeline.md) |
+| Refresh the reference links | [docs/runbooks/refresh-reference-links.md](docs/runbooks/refresh-reference-links.md) |
+| Turn on sign-in | [docs/runbooks/auth-setup.md](docs/runbooks/auth-setup.md) |
+| Deploy to AWS | [docs/architecture/aws-deployment.md](docs/architecture/aws-deployment.md) and [docs/runbooks/prod-deploy.md](docs/runbooks/prod-deploy.md) |
+| Upgrade a database created from an earlier release | [docs/runbooks/upgrading.md](docs/runbooks/upgrading.md) |
+| Look up what a script does | [docs/scripts/README.md](docs/scripts/README.md) |
+| See where the project is headed | [docs/roadmap.md](docs/roadmap.md) |
+| Contribute a change: the checks it passes, the conventions it follows, how releases reach this repository | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Read the code of conduct everyone taking part follows | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+| See the maintaining team, the roles in the project, the contributors and the community guidelines | [COMMUNITY.md](COMMUNITY.md) |
+| See how decisions are made, and the contributor ladder | [GOVERNANCE.md](GOVERNANCE.md) |
+| Report a vulnerability privately | [SECURITY.md](SECURITY.md) |
+| Read the public domain dedication | [LICENSE.md](LICENSE.md) |
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for the gates a change passes and the conventions it follows, [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md), and [SECURITY.md](./SECURITY.md) for reporting a vulnerability privately.
+## Development and Software Delivery Lifecycle
 
-## License
+The code is maintained upstream, in the repository this one is exported from: changes are reviewed and merged there, and each release is cut and checked there before it is pushed here. Pull requests are opened here. An accepted pull request is applied upstream as a patch, keeping its author, and arrives here with the next release. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
-In the public domain within the United States, with copyright and related rights waived worldwide through CC0 1.0 Universal: see [LICENSE.md](./LICENSE.md).
+### Local Development
 
-## Security and Compliance
+[Quick start](#quick-start) sets up the local database and starts the development server, [Run it locally](#run-it-locally) covers the four ways to run the app, and [Everyday commands](#everyday-commands) lists the checks and resets. [app/README.dev.md](app/README.dev.md) is the full development guide.
 
-### Data Classification
-- **No PII or PHI**: the application does not store or process personal or health information.
-- **Public sources**: every catalog, mapping and reference row comes from a published source. The Zero Trust guidance text is this project's own, written around CISA's Zero Trust Maturity Model.
+### Coding Style and Linters
 
-### Security Controls
-- WAF protection for all public endpoints
-- TLS 1.2+ for all data in transit
-- Encryption at rest for the database
-- VPC isolation for backend services
-- Regular security scanning and vulnerability assessment
+- **TypeScript** in strict mode, checked with `tsc --noEmit`.
+- **ESLint**, with Next.js's Core Web Vitals rules and typescript-eslint's type-checked recommended and stylistic rules (`app/eslint.config.js`). `make app-check` runs ESLint and the TypeScript compiler.
+- **Prettier**, with the Tailwind CSS plugin (`app/prettier.config.js`).
+- **A pre-commit hook** in `.husky/` runs ESLint and Prettier over the staged files, then the type check, and the offline link checks when the seed's link sources change. `make setup` points git at it.
+
+### Branching Model
+
+`main` is this repository's default branch. Pull requests target `main`. Each release arrives from upstream as patches applied on top of `main` and is tagged with its version; commits made directly here are kept for what belongs to this repository alone.
+
+## Contributing and help
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks a change passes, the conventions it follows, how releases reach this repository and where to send questions. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies to everyone taking part, and [SECURITY.md](SECURITY.md) says how to report a vulnerability privately.
+
+## Vision and Mission
+
+### Project Vision
+
+Security and compliance teams at any federal agency plan their Zero Trust work control by control, reading the catalog's own text and the maturity model's guidance side by side instead of across separate documents, each organised its own way. The direction the project is taking is in [docs/roadmap.md](docs/roadmap.md).
+
+### Project Mission
+
+To give security and compliance teams at any federal agency one consistent reading of where each NIST SP 800-53 Rev 5 control lands in CISA's Zero Trust Maturity Model, in the catalog's own words and CISA's published mapping.
+
+### Agency Mission
+
+The agency that maintains this project is named under [About this repository](CONTRIBUTING.md#about-this-repository) in CONTRIBUTING.md.
+
+### Team Mission
+
+The ISPG Zero Trust Team helps its agency move from a perimeter-based security model to continuous authorization, authentication and validation, by giving system owners tools and guidance aligned with CISA's Zero Trust Maturity Model.
+
+## Core Team
+
+The ISPG Zero Trust Team maintains this repository and authors each release. The team and the roles in the project are listed in [COMMUNITY.md](COMMUNITY.md).
+
+## Codeowners
+
+The ISPG Zero Trust Team manages the contents of this repository. [CODEOWNERS](.github/CODEOWNERS) names its GitHub team, whose review GitHub requests on each pull request, and [COMMUNITY.md](COMMUNITY.md) lists the team and the roles in the project.
+
+## Community
+
+[COMMUNITY.md](COMMUNITY.md) lists the maintaining team, the roles in the project, the contributors whose changes have been released here, and the principles the community works by.
+
+### Community Guidelines
+
+All community members are expected to follow the [community guidelines](COMMUNITY.md#zt-decoder-ring-open-source-community-guidelines) in COMMUNITY.md and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Governance
+
+[GOVERNANCE.md](GOVERNANCE.md) says how decisions are made and sets out the contributor ladder.
+
+## Feedback
+
+Comments on the tool itself go in an issue on this repository, through one of its forms: a bug report, a feature request or a documentation request. Report a security issue privately instead, as [SECURITY.md](SECURITY.md) describes. Other questions go to the maintaining team at the address in [CONTRIBUTING.md](CONTRIBUTING.md#about-this-repository).
+
+## Policies
+
+### Open Source Policy
+
+This project is open source, and in the public domain as [License and Public Domain](#license-and-public-domain) describes. `code.json` describes the repository for the federal code inventory.
+
+The policy it is released under is named under [Open Source Policy](CONTRIBUTING.md#open-source-policy) in CONTRIBUTING.md.
+
+### Security and Responsible Disclosure Policy
+
+Report a suspected vulnerability privately, by email to the maintaining team at the address [SECURITY.md](SECURITY.md) gives, and not in a public issue, pull request or discussion. SECURITY.md also says what to include in a report, what is in scope, and where fixes are made.
+
+### Software Bill of Materials (SBOM)
+
+A Software Bill of Materials (SBOM) is a formal record of the components used to build a piece of software and their supply chain relationships. In the spirit of [Executive Order 14028, Improving the Nation's Cybersecurity](https://www.federalregister.gov/documents/2021/05/17/2021-10460/improving-the-nations-cybersecurity), this repository's SBOM is its GitHub dependency graph: under Insights, Dependency graph lists the repository's dependencies, and Export SBOM downloads them in SPDX format. The `SBOM` field in `code.json` gives its address. For more about SBOMs, see [CISA's SBOM page](https://www.cisa.gov/sbom).
+
+## License and Public Domain
+
+In the public domain within the United States, with copyright and related rights waived worldwide through CC0 1.0 Universal: see [LICENSE.md](LICENSE.md).
+
+## Data handling
+
+- **No PHI, and no personal information in the content.** With sign-in configured, the app stores each signed-in person's name, email address and picture from the issuer, the tokens the issuer returns at sign-in (access, ID and, where issued, refresh), and their sessions.
+- **Public sources.** Every catalog, mapping and reference row comes from a published source. The Zero Trust guidance text is this project's own, written around CISA's Zero Trust Maturity Model.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Baseline | One of the Low, Moderate, High and Privacy control baselines, the sets of controls NIST SP 800-53B selects for a system's impact level and for privacy |
+| CISA | The Cybersecurity and Infrastructure Security Agency, which publishes the Zero Trust Maturity Model and its mapping to NIST SP 800-53 Rev 5 |
+| Control enhancement | A control that adds to a base control, written with its number in parentheses, such as SR-04(04) |
+| Control family | One of the catalog's 20 groups of controls, named by a two-letter identifier such as AC (Access Control) |
+| Cross-cutting capabilities | Visibility and Analytics, Automation and Orchestration, and Governance: the maturity model's capabilities that span the pillars |
+| Designation | How CISA's mapping marks a control for a function: Key provides the function at the maturity stage, Supporting enhances it, and Informative directs how it is implemented |
+| Layer cake | The app's view of the whole catalog: the 20 control families and their 300 base controls, each coloured by where its Zero Trust mapping sits |
+| Maturity stage | One of the maturity model's four stages: Traditional, Initial, Advanced and Optimal |
+| OSCAL | The Open Security Controls Assessment Language, the machine-readable format NIST publishes the catalog in |
+| Pillar | One of the maturity model's five pillars: Identity, Devices, Networks, Applications and Workloads, and Data |
+| Withdrawn control | A control NIST has withdrawn from the catalog. The app keeps its number and title, and shows the controls that took its content |
+| Zero Trust Maturity Model | CISA's model of how an agency's Zero Trust capabilities mature, across five pillars and three cross-cutting capabilities |

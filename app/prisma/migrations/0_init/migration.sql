@@ -5,9 +5,6 @@ CREATE SCHEMA IF NOT EXISTS "public";
 CREATE TYPE "AuthorityLevel" AS ENUM ('official', 'approved', 'reference');
 
 -- CreateEnum
-CREATE TYPE "EntityType" AS ENUM ('partner', 'tool', 'team', 'agency');
-
--- CreateEnum
 CREATE TYPE "ZTPillar" AS ENUM ('IDENTITY', 'DEVICES', 'NETWORKS', 'APPLICATIONS', 'DATA', 'CROSS_CUTTING', 'TBD');
 
 -- CreateEnum
@@ -98,7 +95,6 @@ CREATE TABLE "NistControl" (
     "assessmentFrequency" TEXT,
     "baselineLabels" TEXT[],
     "relatedControls" TEXT[],
-    "referencePolicy" TEXT,
     "status" "ControlStatus" NOT NULL DEFAULT 'LIVE',
     "controlFamilyId" TEXT NOT NULL,
     "parentControlId" TEXT,
@@ -304,38 +300,6 @@ CREATE TABLE "DataSource" (
 );
 
 -- CreateTable
-CREATE TABLE "ExternalEntity" (
-    "id" TEXT NOT NULL,
-    "provider" TEXT NOT NULL,
-    "name" TEXT NOT NULL,
-    "entityType" "EntityType" NOT NULL,
-    "description" TEXT,
-    "contactInfo" TEXT,
-    "websiteUrl" TEXT,
-    "createdById" TEXT NOT NULL,
-    "updatedById" TEXT,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "ExternalEntity_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "NistControlExternalEntity" (
-    "id" TEXT NOT NULL,
-    "nistControlId" TEXT NOT NULL,
-    "externalEntityId" TEXT NOT NULL,
-    "inheritanceType" TEXT,
-    "coverageDetails" TEXT,
-    "isRecommended" BOOLEAN NOT NULL DEFAULT false,
-    "notes" TEXT,
-    "createdById" TEXT NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "NistControlExternalEntity_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
 CREATE TABLE "Post" (
     "id" SERIAL NOT NULL,
     "name" TEXT NOT NULL,
@@ -526,24 +490,6 @@ CREATE INDEX "DataSource_authorityLevel_idx" ON "DataSource"("authorityLevel");
 CREATE INDEX "DataSource_isActive_idx" ON "DataSource"("isActive");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ExternalEntity_provider_key" ON "ExternalEntity"("provider");
-
--- CreateIndex
-CREATE INDEX "ExternalEntity_entityType_idx" ON "ExternalEntity"("entityType");
-
--- CreateIndex
-CREATE INDEX "NistControlExternalEntity_nistControlId_idx" ON "NistControlExternalEntity"("nistControlId");
-
--- CreateIndex
-CREATE INDEX "NistControlExternalEntity_externalEntityId_idx" ON "NistControlExternalEntity"("externalEntityId");
-
--- CreateIndex
-CREATE INDEX "NistControlExternalEntity_isRecommended_idx" ON "NistControlExternalEntity"("isRecommended");
-
--- CreateIndex
-CREATE UNIQUE INDEX "NistControlExternalEntity_nistControlId_externalEntityId_key" ON "NistControlExternalEntity"("nistControlId", "externalEntityId");
-
--- CreateIndex
 CREATE INDEX "Post_name_idx" ON "Post"("name");
 
 -- CreateIndex
@@ -662,21 +608,6 @@ ALTER TABLE "DataSource" ADD CONSTRAINT "DataSource_createdById_fkey" FOREIGN KE
 
 -- AddForeignKey
 ALTER TABLE "DataSource" ADD CONSTRAINT "DataSource_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "ExternalEntity" ADD CONSTRAINT "ExternalEntity_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "ExternalEntity" ADD CONSTRAINT "ExternalEntity_updatedById_fkey" FOREIGN KEY ("updatedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "NistControlExternalEntity" ADD CONSTRAINT "NistControlExternalEntity_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "NistControlExternalEntity" ADD CONSTRAINT "NistControlExternalEntity_nistControlId_fkey" FOREIGN KEY ("nistControlId") REFERENCES "NistControl"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "NistControlExternalEntity" ADD CONSTRAINT "NistControlExternalEntity_externalEntityId_fkey" FOREIGN KEY ("externalEntityId") REFERENCES "ExternalEntity"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Post" ADD CONSTRAINT "Post_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

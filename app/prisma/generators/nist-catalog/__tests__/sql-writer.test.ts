@@ -6,7 +6,10 @@
  * a whitespace change and tell you nothing about which invariant broke.
  */
 
+import type * as NodeFs from "node:fs";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LINE } from "../line.js";
 
 // The writer imports from "node:fs", not "fs". Mocking "fs" would leave the real
 // writeFileSync in place and these tests would write to disk while passing.
@@ -15,8 +18,7 @@ const { mockedWriteFileSync } = vi.hoisted(() => ({
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- importOriginal requires import() type syntax
-  const actual = await importOriginal<typeof import("node:fs")>();
+  const actual = await importOriginal<typeof NodeFs>();
   return {
     ...actual,
     default: { ...actual, writeFileSync: mockedWriteFileSync },
@@ -107,15 +109,24 @@ describe("writeCleanupSql", () => {
     expect(writtenPath()).toContain("00-cleanup.sql");
   });
 
-  it("truncates children before parents", () => {
+  it("truncates the tables line.ts names, children before parents", () => {
     writeCleanupSql(OUT, NOTE);
     const sql = writtenSql();
-    expect(sql.indexOf('"NistControl"')).toBeLessThan(
-      sql.indexOf('"ControlFamily"'),
+    const truncated = [...sql.matchAll(/TRUNCATE TABLE "([^"]+)"/g)].map(
+      (m) => m[1],
     );
-    expect(sql.indexOf('"ControlPart"')).toBeLessThan(
-      sql.indexOf('"NistControl"'),
-    );
+    expect(truncated).toEqual([...LINE.cleanup]);
+    const at = (table: string) => truncated.indexOf(table);
+    for (const table of [
+      LINE.tables.lineage,
+      LINE.tables.part,
+      LINE.tables.control,
+      LINE.tables.version,
+    ])
+      expect(at(table)).toBeGreaterThan(-1);
+    expect(at(LINE.tables.lineage)).toBeLessThan(at(LINE.tables.control));
+    expect(at(LINE.tables.part)).toBeLessThan(at(LINE.tables.control));
+    expect(at(LINE.tables.control)).toBeLessThan(at(LINE.tables.version));
   });
 
   it("quiets the cascade notices so a real warning stands out", () => {
@@ -123,13 +134,13 @@ describe("writeCleanupSql", () => {
     expect(writtenSql()).toContain("SET client_min_messages = warning;");
   });
 
-  it("truncates the hand-seeded FIPS tables, which no cascade reaches", () => {
-    // FipsImpactLevel references nothing, so only a TRUNCATE of its own clears it;
-    // without one, a reseed of a populated database stops on its primary key.
+  it("no longer truncates the retired ExternalEntity tables", () => {
+    // The tables are gone from the schema, so a TRUNCATE naming either would stop
+    // the seed on a relation that does not exist.
     writeCleanupSql(OUT, NOTE);
     const sql = writtenSql();
-    expect(sql).toContain('TRUNCATE TABLE "FipsImpactLevel" CASCADE;');
-    expect(sql).toContain('TRUNCATE TABLE "Fips200Requirement" CASCADE;');
+    expect(sql).not.toContain('"ExternalEntity"');
+    expect(sql).not.toContain('"NistControlExternalEntity"');
   });
 });
 
@@ -196,12 +207,17 @@ describe("writeControlsSql", () => {
   });
 
   it("leaves the columns the stock catalog does not state as NULL", () => {
-    // reviewFrequency, assessmentFrequency and referencePolicy are a tailoring
-    // authority's to fill, and an invented value would be a claim.
+    // reviewFrequency and assessmentFrequency are a tailoring authority's to fill,
+    // and an invented value would be a claim.
     writeControlsSql(OUT, [makeControl()], scheme, NOTE);
     const sql = writtenSql();
     expect(sql).toContain("reviewFrequency");
     expect(sql).toContain("NULL, NULL,");
+  });
+
+  it("carries no referencePolicy column, which no catalog row ever filled", () => {
+    writeControlsSql(OUT, [makeControl()], scheme, NOTE);
+    expect(writtenSql()).not.toContain('"referencePolicy"');
   });
 
   it("carries no priority column, since the catalog assigns none", () => {
@@ -230,7 +246,7 @@ describe("writeParentRefsSql", () => {
     writeParentRefsSql(OUT, controls, scheme, NOTE);
     const sql = writtenSql();
     expect(sql).toContain(
-      `UPDATE "NistControl" SET "parentControlId" = 'ctrl_ac-02_r520' WHERE "id" = 'ctrl_ac-02_01__r520';`,
+      `UPDATE "${LINE.tables.control}" SET "parentControlId" = 'ctrl_ac-02_r520' WHERE "id" = 'ctrl_ac-02_01__r520';`,
     );
     expect(sql.match(/UPDATE/g) ?? []).toHaveLength(1);
   });

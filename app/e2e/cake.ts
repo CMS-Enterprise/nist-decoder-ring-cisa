@@ -58,3 +58,27 @@ export function pathAndQuery(page: Page): string {
   const url = new URL(page.url());
   return `${url.pathname}${url.search}`;
 }
+
+/**
+ * Waits until the cake has fit itself to the canvas and stopped moving: until its
+ * transform has held for half a second. The fit runs on a timer once the page hydrates,
+ * and Collapse to matches animates another over 300ms, so a shorter wait could read the
+ * canvas before either starts.
+ */
+export async function settledCanvas(page: Page): Promise<void> {
+  const canvas = page.locator(".react-transform-component");
+  const transform = () =>
+    canvas.evaluate((el) => getComputedStyle(el).transform);
+  let last = await transform();
+  let since = Date.now();
+  await expect
+    .poll(
+      async () => {
+        const now = await transform();
+        if (now !== last) [last, since] = [now, Date.now()];
+        return now !== "none" && Date.now() - since >= 500;
+      },
+      { intervals: [100], timeout: 10_000 },
+    )
+    .toBe(true);
+}

@@ -1,10 +1,14 @@
-# Security policy
+# Security and Responsible Disclosure Policy
 
 ## Reporting a vulnerability
 
 Report a suspected vulnerability privately, by email to the CMS ISPG Zero Trust Team at [ISPGZeroTrust@cms.hhs.gov](mailto:ISPGZeroTrust@cms.hhs.gov). Do not open a public issue, pull request or discussion about it.
 
 Include what is affected (a file, an endpoint, a commit), how to reproduce it, and the impact you expect.
+
+## Disclosure
+
+Report a vulnerability to the team by email, as above, before disclosing it anywhere else.
 
 ## Scope
 

@@ -5,6 +5,8 @@
 
 import { expect, test, type Locator } from "@playwright/test";
 
+import { settledCanvas } from "./cake";
+
 // The focus token, blue-50v, as the browser computes it.
 const FOCUS = "rgb(0, 118, 214)";
 
@@ -39,16 +41,18 @@ test("a focused chip on the cake shows the 2px focus outline", async ({
   page,
 }) => {
   await page.goto("/");
+  // The cake fits itself to the canvas after it hydrates, and the ring follows its zoom.
+  await settledCanvas(page);
   const chip = page.locator('[id^="family-"] a[href^="/control/"]').first();
   // The cake is drawn zoomed out, so the ring is set at 2px divided by the zoom and
   // renders at 2px on screen.
   const { width, offset, scale, ...rest } = await focusOutline(chip);
   expect(rest).toEqual({ ...EXPECTED, width: undefined, offset: undefined });
-  // Chrome rounds an outline to whole CSS pixels before the zoom shrinks it, so on
-  // screen it lands within one zoomed pixel under 2px.
+  // Chrome snaps an outline down to whole CSS pixels before the zoom shrinks it, so the
+  // ring is rounded up to one: on screen it lands at 2px or up to one zoomed pixel over.
   for (const length of [width, offset]) {
-    expect(parseFloat(length) * scale).toBeGreaterThan(2 - scale - 0.01);
-    expect(parseFloat(length) * scale).toBeLessThanOrEqual(2.01);
+    expect(parseFloat(length) * scale).toBeGreaterThanOrEqual(1.99);
+    expect(parseFloat(length) * scale).toBeLessThan(2 + scale + 0.01);
   }
 });
 

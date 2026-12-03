@@ -102,7 +102,7 @@ describe("every procedure carries the boundary", () => {
 });
 
 describe("getControlById refuses each vector", () => {
-  it("a reference link on the other product's host", async () => {
+  it("a reference link on a banned host", async () => {
     mockDb.nistControl.findFirst.mockResolvedValue(
       makeControl({ links: [poisonedLink()] }),
     );
@@ -112,7 +112,7 @@ describe("getControlById refuses each vector", () => {
     ).rejects.toThrow(/nistLinks\[0\]\.url/);
   });
 
-  it("a Zero Trust pane link on the other product's host", async () => {
+  it("a Zero Trust pane link on a banned host", async () => {
     mockDb.nistControl.findFirst.mockResolvedValue(
       makeControl({ referenceLinks: [poisonedReferenceLink()] }),
     );
@@ -122,7 +122,7 @@ describe("getControlById refuses each vector", () => {
     ).rejects.toThrow(/ztLinks\[0\]\.url/);
   });
 
-  it("discussion prose that names the other product", async () => {
+  it("discussion prose that names a banned organisation", async () => {
     mockDb.nistControl.findFirst.mockResolvedValue(
       makeControl({ discussion: poisonedDiscussion() }),
     );

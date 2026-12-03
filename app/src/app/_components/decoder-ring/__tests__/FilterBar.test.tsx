@@ -100,7 +100,7 @@ describe("FilterBar — facet dropdowns", () => {
     }
   });
 
-  it("gives every facet the same shape: its options and nothing under them", () => {
+  it("gives every facet the same shape: its options and nothing under them, Baseline's rule above", () => {
     renderFilterBar();
     for (const label of [
       "Pillar",
@@ -112,19 +112,23 @@ describe("FilterBar — facet dropdowns", () => {
     ]) {
       const panel = facetSection(label).querySelector("summary")!
         .nextElementSibling as HTMLElement;
-      for (const child of Array.from(panel.children)) {
+      const children = Array.from(panel.children);
+      if (label === "Baseline") expect(children.shift()?.tagName).toBe("P");
+      for (const child of children) {
         expect(child.tagName).toBe("LABEL");
       }
     }
   });
 
-  it("says on the Baseline button how a control matches, and nothing on the others", () => {
+  it("says in the Baseline panel how a control matches, and nothing in the others", () => {
     renderFilterBar();
     const summaryOf = (label: string) =>
       facetSection(label).querySelector("summary")!;
-    expect(summaryOf("Baseline").getAttribute("title")).toBe(
-      product.baselineFacetHint,
-    );
+    // Visible text a keyboard or touch opens, which the button is described by.
+    const hint = screen.getByText(product.baselineFacetHint);
+    expect(facetSection("Baseline")).toContainElement(hint);
+    expect(summaryOf("Baseline")).toHaveAttribute("aria-describedby", hint.id);
+    expect(summaryOf("Baseline").hasAttribute("title")).toBe(false);
     for (const label of [
       "Pillar",
       "Maturity",
@@ -133,6 +137,7 @@ describe("FilterBar — facet dropdowns", () => {
       "Family",
     ]) {
       expect(summaryOf(label).hasAttribute("title")).toBe(false);
+      expect(summaryOf(label).hasAttribute("aria-describedby")).toBe(false);
     }
   });
 

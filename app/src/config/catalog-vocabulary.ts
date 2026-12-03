@@ -13,13 +13,13 @@
  */
 
 /**
- * Organisations, products and hosts that belong to the other line. This array and the
+ * Organisations, products and hosts this repository must never name. This array and the
  * boundary tests' ban patterns are the declared allowlist: they have to name what they ban.
  *
  * Each term is matched as a whole word, so a plural or a run-together spelling is a
  * different word and is listed on its own: `ADOs` is not caught by `ADO`, nor `CMSCloud`
- * by `CMS`. `IDM`, `SLS` and the gold images are the other line's internal systems and
- * platform, which its guidance used to name.
+ * by `CMS`. `IDM`, `SLS` and the gold images are one organisation's internal systems and
+ * platform, which earlier guidance text named.
  */
 export const CATALOG_MARKERS = [
   "CMS Cloud",

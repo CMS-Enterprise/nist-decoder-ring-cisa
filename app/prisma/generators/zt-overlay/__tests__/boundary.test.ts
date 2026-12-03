@@ -1,9 +1,8 @@
 /**
  * The boundary this generator holds.
  *
- * Standard's Zero Trust overlay is built from a published, NIST-keyed source and
- * shares no code with the generator it replaced or with the other catalog's seed
- * generator. Outside its own directory it may use only the shared modules named
+ * The Zero Trust overlay is built from a published, NIST-keyed source and
+ * shares no code with any other generator. Outside its own directory it may use only the shared modules named
  * below: the control-identifier rule, the CSV codec and the expectations gate.
  * Enforced here rather than by convention, because a convention holds only until
  * someone is in a hurry.
@@ -22,7 +21,7 @@ const PRISMA = resolve(PIPELINE_ROOT, "..");
 const SHARED = [
   "shared/control-identifier/canonical.ts",
   "reference-links/lib/csv.ts",
-  "catalog/expectations.ts",
+  "nist-catalog/expectations.ts",
 ].map((p) => resolve(PRISMA, p));
 
 function files(dir: string, pick: (name: string) => boolean): string[] {
@@ -78,10 +77,17 @@ describe("zt overlay pipeline boundary", () => {
   });
 
   it("reads no input from the other catalog's generator", () => {
-    const banned = /ars-seed-generator|DR_Mapping|csv_to_sql_standardized/;
+    // Each token is split so this file does not carry what it bans, and so is swept like
+    // every other source here.
+    const banned = new RegExp(
+      [
+        "a" + "rs-seed-generator",
+        "DR_" + "Mapping",
+        "csv_to_sql_" + "standardized",
+      ].join("|"),
+    );
     const offenders: string[] = [];
     for (const file of sources) {
-      if (file === fileURLToPath(import.meta.url)) continue; // this file states the ban
       for (const [i, line] of readFileSync(file, "utf8")
         .split("\n")
         .entries()) {

@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   createSerializer,
   parseAsString,
@@ -62,9 +68,6 @@ export const retryCount = (
   !(err.cause instanceof RateLimited) &&
   failures < 3;
 
-// The design system's unlayered element rules (fieldset, legend, headings, links) beat
-// Tailwind's layered utilities, so sections are headed cards and the overrides are marked
-// important, as the filter bar does.
 function Section({
   title,
   hint,
@@ -83,10 +86,10 @@ function Section({
       aria-labelledby={id}
       className="border-border bg-surface rounded-xl border p-4"
     >
-      <h2 id={id} className="text-ink m-0! text-base! font-semibold!">
+      <h2 id={id} className="text-ink m-0 text-base font-semibold">
         {title}
       </h2>
-      {hint && <p className="text-ink-muted mt-1 mb-0! text-xs">{hint}</p>}
+      {hint && <p className="text-ink-muted mt-1 mb-0 text-xs">{hint}</p>}
       <div role={role} aria-labelledby={role ? id : undefined} className="mt-3">
         {children}
       </div>
@@ -94,16 +97,15 @@ function Section({
   );
 }
 
-// flex! and my-0!: the design system's unlayered label rule beats Tailwind's layered utilities.
-const OPTION = "my-0! flex! cursor-pointer items-center gap-2 text-sm text-ink";
+const OPTION = "my-0 flex cursor-pointer items-center gap-2 text-sm text-ink";
 const CONTROL = "h-4 w-4 shrink-0";
 const DOWNLOAD =
-  "rounded-lg border px-4 py-2 text-sm font-semibold no-underline!";
+  "rounded-lg border px-4 py-2 text-sm font-semibold no-underline";
 // Off reads as off in grayscale too: a pale fill with a gray edge, far from accent's lightness.
 const DOWNLOAD_OFF =
-  "border-border-strong bg-surface-muted text-ink-muted! cursor-not-allowed";
+  "border-border-strong bg-surface-muted text-ink-muted cursor-not-allowed";
 const DOWNLOAD_ON =
-  "border-transparent bg-accent text-on-accent! hover:bg-accent-strong";
+  "border-transparent bg-accent text-on-accent hover:bg-accent-strong";
 
 /**
  * Build an export and download it. The page's URL is the export's own selection
@@ -155,10 +157,12 @@ export default function ExportPage() {
   // "Clear" and "Use the spreadsheet" each remove themselves when pressed, which would drop
   // focus to the page. The spreadsheet choice sends it to its radio. A clear sends it to the
   // status line beside the download, once the cleared selection has rendered, so what is
-  // read on arrival is the new state rather than the refused link's message.
+  // read on arrival is the new state rather than the refused link's message. It isn't
+  // live, or that text is read twice; a hidden region, new on each clear, announces results.
   const xlsxRadio = useRef<HTMLInputElement>(null);
   const statusLine = useRef<HTMLParagraphElement>(null);
   const focusStatusOnceCleared = useRef(false);
+  const [cleared, setCleared] = useState(0);
   useLayoutEffect(() => {
     if (focusStatusOnceCleared.current && invalid.length === 0) {
       focusStatusOnceCleared.current = false;
@@ -184,6 +188,10 @@ export default function ExportPage() {
           : null;
   // A count still on its way, or the previous selection's while the new one is counted.
   const settling = !blocked && !countError && (stale || count === undefined);
+  const countUnavailable = countError
+    ? "The control count is unavailable. Try again in a few minutes."
+    : null;
+  const countText = `${count} ${count === 1 ? "control" : "controls"}`;
 
   const toggle = <T extends string>(list: T[], value: T) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -192,14 +200,14 @@ export default function ExportPage() {
     <div className="bg-surface-canvas text-ink min-h-screen font-sans">
       <header className="border-border bg-surface border-b px-6 py-4 shadow-sm">
         <div className="mx-auto flex max-w-4xl flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-ink m-0! text-2xl! font-black! tracking-tight">
+          <h1 className="text-ink m-0 text-2xl font-black tracking-tight">
             Export controls
           </h1>
           <div className="flex flex-wrap items-center gap-4">
             <ThemeToggle />
             <Link
               href={toDiagram("/", selection)}
-              className="text-accent! text-sm font-medium hover:underline"
+              className="text-accent text-sm font-medium hover:underline"
             >
               Back to the decoder ring
             </Link>
@@ -267,7 +275,7 @@ export default function ExportPage() {
             >
               <p
                 id={`${includeId}-content`}
-                className="text-ink-muted m-0! text-xs font-semibold tracking-wide uppercase"
+                className="text-ink-muted m-0 text-xs font-semibold tracking-wide uppercase"
               >
                 Content
               </p>
@@ -290,7 +298,7 @@ export default function ExportPage() {
             >
               <p
                 id={`${includeId}-details`}
-                className="text-ink-muted m-0! text-xs font-semibold tracking-wide uppercase"
+                className="text-ink-muted m-0 text-xs font-semibold tracking-wide uppercase"
               >
                 Details
               </p>
@@ -392,24 +400,24 @@ export default function ExportPage() {
                 : `Download ${format.toUpperCase()}`}
             </a>
           )}
-          <p
-            ref={statusLine}
-            tabIndex={-1}
-            aria-live="polite"
-            className="text-ink-muted text-sm"
-          >
+          <p ref={statusLine} tabIndex={-1} className="text-ink-muted text-sm">
             {blocked ??
-              (countError
-                ? "The control count is unavailable. Try again in a few minutes."
-                : settling || count === undefined
-                  ? "Counting…"
-                  : `${count} ${count === 1 ? "control" : "controls"}${counting ? "…" : ""}`)}
+              countUnavailable ??
+              (settling || count === undefined
+                ? "Counting…"
+                : `${countText}${counting ? "…" : ""}`)}
+          </p>
+          <p key={cleared} aria-live="polite" className="sr-only">
+            {blocked ??
+              countUnavailable ??
+              (settling || count === undefined ? "" : countText)}
           </p>
           {invalid.length > 0 && (
             <button
               type="button"
               onClick={() => {
                 focusStatusOnceCleared.current = true;
+                setCleared((n) => n + 1);
                 void setState(
                   Object.fromEntries(invalid.map((k) => [k, null])),
                 );

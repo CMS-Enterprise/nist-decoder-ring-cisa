@@ -13,7 +13,7 @@
  * Pure. Covered by resolve.test.ts.
  */
 
-import type { Expectation } from "../../catalog/expectations.js";
+import type { Expectation } from "../../nist-catalog/expectations.js";
 import type { ControlReference, ReferenceResource } from "./catalog.js";
 import { parseCsvRecords, toCsv } from "./csv.js";
 import type { LiveResultRow } from "./live-results.js";

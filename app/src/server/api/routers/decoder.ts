@@ -137,7 +137,7 @@ function buildGuidanceMap(rows: ZTMMGuidanceRow[]): GuidanceMap {
  * Every procedure resolved this itself, five copies of the same findFirst and the same
  * error string. One path matters beyond tidiness: a deployment holds exactly one catalog,
  * so "which catalog am I" is a property of the deployment rather than of a query, and five
- * answers to it is five places for a second product to disagree with itself.
+ * answers to it is five places for a second catalog to disagree with itself.
  *
  * Throws rather than returning null. A deployment with no active catalog is misconfigured,
  * not empty, and every caller here dereferences the result immediately — a null would
@@ -861,9 +861,9 @@ async function loadBridgeControls(
 
 /**
  * The live base controls whose text matches `q` across both panes the modal renders — the
- * control section (number / name / statement prose / discussion / reference policy) and
- * the ZT section (the mapping function + the resolved ZTMM guidance text). Postgres ILIKE
- * (contains, case-insensitive), in catalog order.
+ * control section (number / name / statement prose / discussion) and the ZT section (the
+ * mapping function + the resolved ZTMM guidance text). Postgres ILIKE (contains,
+ * case-insensitive), in catalog order.
  */
 async function searchCatalog(prisma: typeof db, versionId: string, q: string) {
   const contains = { contains: q, mode: "insensitive" as const };
@@ -896,7 +896,6 @@ async function searchCatalog(prisma: typeof db, versionId: string, q: string) {
         { controlNumber: contains },
         { controlName: contains },
         { discussion: contains },
-        { referencePolicy: contains },
         { parts: { some: { prose: contains } } },
         { ztMapping: { function: contains } },
         ...guidanceClauses,
@@ -958,11 +957,11 @@ export const decoderRouter = createTRPCRouter({
 
   /**
    * Typeahead search across BOTH panes the modal renders — the control section
-   * (number / name / statement prose / discussion / reference policy) AND the ZT
-   * mapping section (the ztMapping function + the resolved ZTMM guidance text). Powers
-   * the search box's direct-navigation dropdown. Base controls only (the layer cake is
-   * base-only; an enhancement is reached through its base modal); version-scoped;
-   * Postgres ILIKE (contains, case-insensitive).
+   * (number / name / statement prose / discussion) AND the ZT mapping section (the
+   * ztMapping function + the resolved ZTMM guidance text). Powers the search box's
+   * direct-navigation dropdown. Base controls only (the layer cake is base-only; an
+   * enhancement is reached through its base modal); version-scoped; Postgres ILIKE
+   * (contains, case-insensitive).
    */
   searchControls: publicProcedure
     .input(

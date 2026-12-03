@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type * as OverlayModule from "../lib/overlay";
 import { controlsDroppedWhole, runGenerator } from "../lib/run";
 
 // A buildOverlay that loses one control the drop list does not account for, switched on
 // for the one test that needs it: the defect the mapped-controls floor exists to stop.
 const loseOne = vi.hoisted(() => ({ on: false }));
 vi.mock("../lib/overlay", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../lib/overlay")>();
+  const actual = await importOriginal<typeof OverlayModule>();
   return {
     ...actual,
     buildOverlay: (...args: Parameters<typeof actual.buildOverlay>) => {

@@ -156,11 +156,9 @@ describe("ReferenceLinks", () => {
       screen.getByText("PDF · nvlpubs.nist.gov · via doi.org"),
     ).toBeInTheDocument();
     const citation = screen.getByText(/Managing Information Security Risk/);
-    expect(citation).toHaveClass("line-clamp-2");
-    expect(citation).toHaveAttribute(
-      "title",
-      "Joint Task Force (2011) Managing Information Security Risk.",
-    );
+    // Shown in full, so no title is needed for the rest of it.
+    expect(citation).not.toHaveClass("line-clamp-2");
+    expect(citation).not.toHaveAttribute("title");
   });
 
   it("renders no descriptor or citation line when a link carries neither", () => {
@@ -487,11 +485,17 @@ describe("ZTPane single/multi consistency", () => {
         })}
       />,
     );
-    expect(screen.getByText("Key")).toHaveAttribute(
-      "title",
-      expect.stringMatching(/^Key: directly provides/),
-    );
+    expect(screen.getByText("Key")).not.toHaveAttribute("title");
     expect(screen.getByText("Informative")).toBeInTheDocument();
+    // Keyboard and touch reach the definitions through the pane's "i", for the chips shown.
+    const about = screen
+      .getByLabelText("About CISA's designations")
+      .closest("details")!
+      .querySelector('[role="note"]')!;
+    expect(about).toHaveTextContent(/Key: directly provides/);
+    expect(about).toHaveTextContent(/Informative: defines or directs/);
+    expect(about).toHaveTextContent(/If applicable: applies only/);
+    expect(about).not.toHaveTextContent(/Supporting|Unassigned/);
     // If Applicable is on the second tuple only.
     expect(screen.getAllByText("If applicable")).toHaveLength(1);
     // A screen reader hears each label once: the hidden text carries the definition alone.
@@ -499,7 +503,10 @@ describe("ZTPane single/multi consistency", () => {
       screen.getByText(/CISA designation: directly provides the function/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/designation\W+Key:/)).toBeNull();
-    expect(screen.queryByText(/^If applicable:/)).toBeNull();
+    // The "i" names each one; the chip's hidden text does not.
+    expect(screen.getByText(/^If applicable:/).closest('[role="note"]')).toBe(
+      about,
+    );
   });
 
   it("shows Unassigned on a tuple whose designation is not one of CISA's three", () => {
@@ -871,7 +878,7 @@ describe("StructuredStatement — structured parameter badges (StructuredParamet
     };
     render(<StructuredStatement parts={[part]} />);
     // All four values identical → grouped into one group. With no slot filled the badge
-    // shows the raw token, not an abbreviation: this branch supplies no baseline
+    // shows the raw token, not an abbreviation: this app supplies no baseline
     // vocabulary, and a one-letter badge here would be the leak, not the feature.
     // One spelling, whichever column the token came from: the neutral renderer
     // canonicalises the enum spelling so a control carrying both surfaces cannot show

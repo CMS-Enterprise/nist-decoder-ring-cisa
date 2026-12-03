@@ -3,9 +3,10 @@
  * unit tested; this file is the IO around it.
  *
  *   --mode=repo
- *       Offline. Reads app/package.json and every environment's
- *       terraform.tfvars, and asserts no environment is pinned ahead of the
- *       version this repo has cut. Safe for CI; needs no credentials.
+ *       Offline. Reads app/package.json, every environment's terraform.tfvars
+ *       and, where the repo has one, code.json. Asserts no environment is pinned
+ *       ahead of the version this repo has cut, and that code.json states the
+ *       same version as app/package.json. Safe for CI; needs no credentials.
  *
  *   --mode=deploy --env=<env> --deployed=<tag>
  *       Compares the committed tag for that environment against the tag actually
@@ -21,6 +22,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  checkCodeJsonVersion,
   checkDeploySafety,
   checkRepoConsistency,
   isOverridableByAllowDowngrade,
@@ -41,6 +43,18 @@ function packageVersion(): string {
   const raw = readFileSync(resolve(process.cwd(), "package.json"), "utf8");
   const version = (JSON.parse(raw) as { version?: string }).version;
   if (!version) throw new Error("app/package.json has no version field");
+  return version;
+}
+
+/** code.json's version, or undefined when the repo has no code.json at its root. */
+function codeJsonVersion(): string | undefined {
+  const path = resolve(ROOT, "code.json");
+  if (!existsSync(path)) return undefined;
+  const version = (
+    JSON.parse(readFileSync(path, "utf8")) as { version?: unknown }
+  ).version;
+  if (typeof version !== "string")
+    throw new Error(`${path} has no version field`);
   return version;
 }
 
@@ -80,7 +94,14 @@ function main(): void {
     for (const { env, committed } of envTags) {
       console.log(`[version-guard] ${env} committed ${committed}`);
     }
-    const code = report(checkRepoConsistency(version, envTags));
+    const codeJson = codeJsonVersion();
+    if (codeJson !== undefined) {
+      console.log(`[version-guard] code.json ${codeJson}`);
+    }
+    const code = report([
+      ...checkRepoConsistency(version, envTags),
+      ...checkCodeJsonVersion(version, codeJson),
+    ]);
     console.log(
       code === 0
         ? "[version-guard] RESULT: PASS"

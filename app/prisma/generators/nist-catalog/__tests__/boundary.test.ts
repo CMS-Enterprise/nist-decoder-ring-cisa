@@ -1,13 +1,13 @@
 /**
  * The boundary this pipeline exists to hold.
  *
- * Decoder Ring Standard is heading for its own public repository. The other
- * line's seed generator carries an internal mapping spreadsheet's column names,
- * its own baseline glyph vocabulary, an organisation-specific system identity,
- * and transform heuristics named for the source defects they work around. None
- * of that may ship inside a product other federal agencies build on, so this
- * pipeline shares no code with it — enforced here rather than by convention,
- * because a convention holds only until someone is in a hurry.
+ * This pipeline builds the seed from NIST's published catalog alone. A generator
+ * written for an organisation's own catalog carries that organisation's
+ * mapping column names, baseline glyphs, system identity, and transform heuristics
+ * named for its source's defects. None of that may ship inside a product other
+ * federal agencies build on, so this pipeline shares no code with any such
+ * generator — enforced here rather than by convention, because a convention holds
+ * only until someone is in a hurry.
  *
  * Reading another generator for reference is fine. Importing from it is not:
  * where both genuinely need the same behaviour, that is a signal to reconsider
@@ -59,10 +59,14 @@ describe("pipeline boundary", () => {
   });
 
   it("imports nothing from the other generators", () => {
+    // Split, so this file carries none of the names it bans.
+    const others = new RegExp(
+      ["a" + "rs-seed-generator", "zt-seed-generator", "zt-overlay"].join("|"),
+    );
     const offenders: string[] = [];
     for (const file of files) {
       for (const spec of specifiersIn(file)) {
-        if (/ars-seed-generator|zt-seed-generator|zt-overlay/.test(spec)) {
+        if (others.test(spec)) {
           offenders.push(`${file.slice(PIPELINE_ROOT.length + 1)} -> ${spec}`);
         }
       }
@@ -86,18 +90,24 @@ describe("pipeline boundary", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("carries none of the other line's vocabulary", () => {
+  it("carries none of the banned vocabulary", () => {
     // The specific tokens that must never appear in a product other agencies
-    // read: the other line's system identity, its baseline glyphs and their
+    // read: such a generator's system identity, its baseline glyphs and their
     // extra level, and the transform kinds named for its source defects.
-    const banned =
-      /system_cms_gov|Acceptable Risk Safeguards|hva-overcapture|\bHVA\b|DR_Mapping|CMS Discussion/;
+    // Each token is split, so this file carries none of the tokens it bans and is swept
+    // like every other file here.
+    const banned = new RegExp(
+      [
+        "system_c" + "ms_gov",
+        "Acceptable Risk " + "Safeguards",
+        "h" + "va-overcapture",
+        "\\bH" + "VA\\b",
+        "DR_" + "Mapping",
+        "C" + "MS Discussion",
+      ].join("|"),
+    );
     const offenders: string[] = [];
     for (const file of files) {
-      // This file states the ban, so it necessarily contains every banned token.
-      // Excluding it is not a loophole: it holds no pipeline logic, and the three
-      // import assertions above still cover it.
-      if (file === fileURLToPath(import.meta.url)) continue;
       const text = readFileSync(file, "utf8");
       for (const [i, line] of text.split("\n").entries()) {
         if (banned.test(line)) {

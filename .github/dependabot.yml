@@ -30,6 +30,10 @@ updates:
   # package.json lives at app/, not /
   - package-ecosystem: npm
     directory: /app
+    # Version updates wait three days after a release. That is GitHub's default,
+    # stated here so it stays visible. Security updates are never held.
+    cooldown:
+      default-days: 3
     schedule:
       interval: cron
       cronjob: "0 8 1,15 * *"

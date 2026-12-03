@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nistIdScheme } from "../../catalog/sql-writer.js";
+import { nistIdScheme } from "../../nist-catalog/sql-writer.js";
 import type { ReferenceLinkRow } from "../../reference-links/lib/resolve.js";
 import type { Provenance } from "../../reference-links/lib/sql.js";
 import { referenceLinkId, SEED_FILE, ztReferenceLinksSql } from "../lib/sql.js";

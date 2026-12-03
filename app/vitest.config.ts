@@ -88,8 +88,8 @@ export default defineConfig({
         // shells are excluded, matching how check-links and version-guard are
         // treated below: generate-seed.ts is the argv/process.exit orchestration
         // and fetch-inputs.ts is network I/O.
-        "prisma/generators/catalog/generate-seed.ts",
-        "prisma/generators/catalog/fetch-inputs.ts",
+        "prisma/generators/nist-catalog/generate-seed.ts",
+        "prisma/generators/nist-catalog/fetch-inputs.ts",
         // Reference-link pipeline: the two entry points are argv/fs/network
         // shells; everything under its lib/ is pure and covered.
         "prisma/generators/reference-links/retrieve.ts",

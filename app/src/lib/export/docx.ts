@@ -21,7 +21,7 @@ import { xml } from "./xml";
 
 /**
  * The DOCX writer, as WordprocessingML text zipped with fflate. A document object model
- * (the `docx` package) held about 250 MB for the whole Standard catalog, past the heap a
+ * (the `docx` package) held about 250 MB for the whole NIST catalog, past the heap a
  * 512 MB task gives Node, and the server fell over; text needs about 45 MB. Owning the
  * markup means owning its escaping, so every value goes through `xml` and only web links
  * become hyperlinks.
@@ -497,7 +497,7 @@ export async function writeDocx(
     "word/_rels/document.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/><Relationship Id="rIdT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>${links.relationships()}</Relationships>`,
   };
-  // A fixed modification time keeps the package bytes stable for one record.
+  // A fixed modification time keeps the package bytes stable for one record and export time.
   const zipped = zipSync(
     Object.fromEntries(
       Object.entries(files).map(([path, text]) => [path, strToU8(text)]),

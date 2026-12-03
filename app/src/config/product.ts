@@ -7,7 +7,7 @@
  * predicate uses: the product supplies the value, the shared component knows
  * nothing about who is supplying it.
  *
- * This repository ships one product, Standard: the stock NIST SP 800-53 catalog
+ * This repository ships one product, the Zero Trust Decoder Ring: the stock NIST SP 800-53 catalog
  * with the CISA Zero Trust Maturity Model. The slot mechanism stays, because it is
  * what keeps the components free of any catalog's vocabulary.
  */
@@ -29,8 +29,17 @@ export interface ProductConfig {
   loadingMessage: string;
   /** The eyebrow above the product name in the page banner. */
   bannerEyebrow: string;
-  /** Banner title. */
-  bannerTitle: string;
+  /**
+   * The banner's description of the crosswalk, in parts so the two frameworks' names can
+   * be set in bold: `lead`, then `source` (bold), `bridge`, `target` (bold) and `close`.
+   */
+  bannerIntro: {
+    lead: string;
+    source: string;
+    bridge: string;
+    target: string;
+    close: string;
+  };
   /** Browser tab title and search-engine snippet. */
   metadataTitle: string;
   /** Meta description, which is what a link preview shows. */
@@ -109,8 +118,8 @@ export interface ProductConfig {
   };
 }
 
-/** Decoder Ring Standard — the NIST catalog with its own commentary. */
-export const STANDARD: ProductConfig = {
+/** The Zero Trust Decoder Ring — the NIST catalog with its own commentary. */
+export const product: ProductConfig = {
   catalogFallbackLabel: "NIST SP 800-53",
   familiesHeading: "Control Families",
   controlPaneHeading: "Control",
@@ -120,10 +129,17 @@ export const STANDARD: ProductConfig = {
   baselineChipLabel: "Not in CISA's mapping",
   loadingMessage: "Loading controls...",
   bannerEyebrow: "ZERO TRUST",
-  bannerTitle: "NIST SP 800-53 Zero Trust Crosswalk",
-  metadataTitle: "Decoder Ring | NIST SP 800-53 to Zero Trust",
+  bannerIntro: {
+    lead: "A visual crosswalk from the",
+    source: "NIST SP 800-53 Rev 5.2.0",
+    bridge: "security and privacy controls to the",
+    target: "CISA Zero Trust Maturity Model 2.0",
+    close: ", built for security and compliance teams at any federal agency.",
+  },
+  metadataTitle:
+    "Zero Trust Decoder Ring | NIST SP 800-53 Rev 5.2.0 to CISA ZTMM 2.0",
   metadataDescription:
-    "Visual bridge between NIST SP 800-53 Rev 5 and the CISA Zero Trust Maturity Model",
+    "A visual crosswalk from the NIST SP 800-53 Rev 5.2.0 security and privacy controls to the CISA Zero Trust Maturity Model 2.0, built for security and compliance teams at any federal agency.",
   footerAttribution: "A U.S. government work, in the public domain",
   ztUnmappedMessage:
     "CISA's Zero Trust control mapping does not map this control.",
@@ -187,6 +203,3 @@ export const STANDARD: ProductConfig = {
       "On an enhancement, the references chosen for it come first, marked enhancement-specific, followed by its base control's.",
   },
 };
-
-/** The product this deployment is. One line, one product. */
-export const product: ProductConfig = STANDARD;

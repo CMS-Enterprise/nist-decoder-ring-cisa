@@ -233,6 +233,45 @@ describe("DecoderRing — load / error states", () => {
   });
 });
 
+describe("DecoderRing — landmarks", () => {
+  it("puts the page in a main landmark, with a skip link to the cake as the first Tab stop", () => {
+    renderDecoderRing("");
+    const main = screen.getByRole("main");
+    const skip = screen.getByRole("link", { name: "Skip to the controls" });
+    expect(skip).toHaveAttribute("href", "#controls");
+    const target = document.getElementById("controls")!;
+    expect(main).toContainElement(target);
+    expect(target).not.toHaveAttribute("tabindex");
+    expect(target).toContainElement(
+      screen.getByRole("link", { name: /AC-02/ }),
+    );
+    // Nothing focusable comes before it.
+    expect(document.querySelector("a, button, input, summary")).toBe(skip);
+  });
+
+  it("moves focus to the cake, focusable only until focus moves on", () => {
+    renderDecoderRing("");
+    const target = document.getElementById("controls")!;
+    fireEvent.click(screen.getByRole("link", { name: "Skip to the controls" }));
+    expect(document.activeElement).toBe(target);
+    act(() => screen.getByRole("link", { name: /AC-02/ }).focus());
+    expect(target).not.toHaveAttribute("tabindex");
+  });
+
+  it("offers no skip link until the cake is drawn", () => {
+    mockBridgeQuery = vi.fn(() => ({
+      data: undefined,
+      isLoading: true,
+      error: null,
+    }));
+    renderDecoderRing("");
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Skip to the controls" }),
+    ).toBeNull();
+  });
+});
+
 // The open control used to be state here; it is now the address, and the modal is
 // ControlModalRoute's (its tests cover rendering, closing and following the data).
 describe("DecoderRing — a control is a link to its address", () => {
@@ -361,6 +400,32 @@ describe("DecoderRing header accessory", () => {
       },
     );
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  });
+});
+
+describe("DecoderRing banner", () => {
+  it("describes the crosswalk from the product's parts, its two frameworks in bold", () => {
+    render(<DecoderRing />, {
+      wrapper: withNuqsTestingAdapter({ searchParams: "" }),
+    });
+    const { lead, source, bridge, target, close } = product.bannerIntro;
+    const sourceName = screen.getByText(source, { selector: "span" });
+    const targetName = screen.getByText(target, { selector: "span" });
+    expect(sourceName).toHaveClass("font-semibold");
+    expect(targetName).toHaveClass("font-semibold");
+    const intro = sourceName.closest("p");
+    expect(intro).toHaveTextContent(
+      `${lead} ${source} ${bridge} ${target}${close}`,
+    );
+    // The line break sits between the description and the select sentence, and a
+    // space follows it, so the paragraph's text reads as two sentences when it is
+    // copied or read as plain text. product.test.ts pins the description's words.
+    const br = intro?.querySelector("br");
+    expect(br?.previousSibling?.textContent).toBe(close);
+    expect(br?.nextSibling?.textContent?.replace(/\s+/g, " ")).toBe(
+      " Select a control below to view specific implementation guidance.",
+    );
+    expect(intro?.textContent).toContain(`${close} Select a control below`);
   });
 });
 

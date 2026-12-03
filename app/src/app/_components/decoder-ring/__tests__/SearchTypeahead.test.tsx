@@ -262,6 +262,19 @@ describe("SearchTypeahead", () => {
     });
   });
 
+  it("says nothing matches only once the search has answered", async () => {
+    mockUseQuery = vi.fn(() => ({ data: undefined }));
+    renderTypeahead();
+    await typeAndSettle("zz");
+    await waitFor(() =>
+      expect(mockUseQuery).toHaveBeenLastCalledWith(
+        { q: "zz" },
+        expect.anything(),
+      ),
+    );
+    expect(screen.queryByText(/No controls match/)).toBeNull();
+  });
+
   it("searches current controls only until withdrawn ones are asked for", async () => {
     mockUseQuery = vi.fn(
       (input: { q: string; includeWithdrawn?: boolean }) => ({
@@ -477,7 +490,12 @@ describe("SearchTypeahead under a Zero Trust filter", () => {
       wrapper: withNuqsTestingAdapter({ searchParams: "?pillar=IDENTITY" }),
     });
     await typeAndSettle("AC-02(01)");
-    await screen.findByText(/No controls match/);
+    await waitFor(() =>
+      expect(mockUseQuery).toHaveBeenLastCalledWith(
+        { q: "AC-02(01)" },
+        expect.anything(),
+      ),
+    );
     expect(screen.queryByText("AC-02(01)")).toBeNull();
   });
 
@@ -588,6 +606,23 @@ describe("SearchTypeahead as a combobox", () => {
     fireEvent.keyDown(box, { key: "ArrowDown" });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it("drops the mark as the term changes, so Enter never opens the last term's result", async () => {
+    renderTypeahead();
+    const box = await typeAndSettle("ac");
+    await screen.findByRole("listbox");
+    const clicked = vi.fn((e: Event) => e.preventDefault());
+    for (const option of screen.getAllByRole("option")) {
+      option.addEventListener("click", clicked);
+    }
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(box).toHaveAttribute("aria-activedescendant");
+    // Inside the 250ms debounce: the list still shows "ac"'s results.
+    fireEvent.change(box, { target: { value: "acc" } });
+    expect(box).not.toHaveAttribute("aria-activedescendant");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(clicked).not.toHaveBeenCalled();
   });
 
   it("leaves the arrow keys and Enter to an input method while it composes", async () => {

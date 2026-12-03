@@ -54,6 +54,7 @@ import {
   type Expectation,
 } from "./expectations.js";
 import { integrityExpectations, measureIntegrity } from "./integrity.js";
+import { LINE } from "./line.js";
 import { buildParamIndex } from "./parameter-resolver.js";
 import {
   catalogControlIds,
@@ -90,7 +91,7 @@ import type {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = resolve(HERE, "../../sources/nist-800-53");
-const DEFAULT_OUT = resolve(HERE, "../../seed-sql/nist-800-53");
+const DEFAULT_OUT = resolve(HERE, "../../seed-sql", LINE.seedDir);
 
 function flag(name: string): boolean {
   return process.argv.includes(`--${name}`);

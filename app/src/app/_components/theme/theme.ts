@@ -8,7 +8,7 @@
  * applyTheme's own source, and the toggle calls the same function, so the two cannot
  * disagree about what a choice means.
  *
- * Tailored's dark mode and the accessibility scan can use the same attribute and key: a
+ * The accessibility scan can use the same attribute and key: a
  * scan sets dark by storing "dark" under THEME_KEY, or by choosing Dark in the toggle.
  */
 

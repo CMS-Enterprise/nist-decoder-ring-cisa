@@ -29,7 +29,7 @@ export CONTAINER_APP_PORT CONTAINER_DEBUG_PORT
 # This checkout's local database. Every checkout shares one Postgres container on 5439 and each
 # keeps its own database in it, so no checkout's migrations, seed or app touch another's data.
 # docker-compose.yml reads the same name with the same default.
-DEV_DB_NAME ?= zt_decoder_ring_standard
+DEV_DB_NAME ?= zt_decoder_ring_nist
 export DEV_DB_NAME
 DEV_DB_URL = postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/$(DEV_DB_NAME)
 
@@ -332,6 +332,8 @@ _require-deploy:
 #
 # Usage:  make set-version VERSION=0.1.8            # dev
 #         make set-version VERSION=0.1.8 ENV=prod   # prod
+# Where the repository has a code.json at its root, set-version also writes its version and
+# its lastModified and metadataLastUpdated dates, so it keeps app/package.json's version.
 set-version: _require-env _require-version
 	@test -f infra/environments/$(ENV)/terraform.tfvars || { echo "❌ no tfvars for ENV=$(ENV) (copy terraform.tfvars.example first)"; exit 1; }
 	@cur=$$(node -p "require('./app/package.json').version" 2>/dev/null || echo 0.0.0); \
@@ -340,6 +342,11 @@ set-version: _require-env _require-version
 			echo "❌ VERSION=$(VERSION) is older than current $$cur — refusing downgrade"; exit 1; fi
 	@yv=$$(cd app && yarn --version); case "$$yv" in 4.*) ;; *) echo "❌ set-version uses Yarn 4's version command; detected $$yv. Check that app/.yarnrc.yml's yarnPath resolves."; exit 1;; esac
 	@cd app && yarn version $(VERSION) >/dev/null
+	@if [ -f code.json ]; then \
+		node -e "const fs=require('fs'),j=JSON.parse(fs.readFileSync('code.json','utf8')),now=new Date().toISOString().slice(0,19)+'Z';j.version='$(VERSION)';j.date=Object.assign(j.date||{},{lastModified:now,metadataLastUpdated:now});fs.writeFileSync('code.json',JSON.stringify(j,null,2)+'\n')"; \
+		test "$$(node -p "require('./code.json').version")" = "$(VERSION)" || { echo "❌ code.json version not updated to $(VERSION)"; exit 1; }; \
+		echo "   code.json=$(VERSION), with this release's dates"; \
+	fi
 	@tmp=$$(mktemp); sed 's|^container_image_tag = .*|container_image_tag = "v$(VERSION)"|' infra/environments/$(ENV)/terraform.tfvars > "$$tmp" && mv "$$tmp" infra/environments/$(ENV)/terraform.tfvars
 	@grep -q '^container_image_tag = "v$(VERSION)"$$' infra/environments/$(ENV)/terraform.tfvars || { echo "❌ container_image_tag not updated in $(ENV) tfvars — is the line present and unindented?"; exit 1; }
 	@echo "✅ version $(VERSION): app/package.json=$(VERSION), infra/environments/$(ENV)/terraform.tfvars container_image_tag=v$(VERSION)"
@@ -426,12 +433,12 @@ deploy: _require-env _require-version
 # Override env: make ecs-run-migrate ENV=prod (also set AWS_PROFILE accordingly).
 # Runbook: docs/runbooks/ecs-migration-and-seed.md
 ecs-run-migrate: _require-env
-	@$(MAKE) -s _ecs-run-task FAMILY=$(NAME_PREFIX)-$(ENV)-migrate STREAM_PREFIX=migrate
+	@$(MAKE) -s _ecs-run-task FAMILY=$(NAME_PREFIX)-$(ENV)-migrate STREAM_PREFIX=migrate CONTAINER=migrate
 
 # Run the one-off ECS seed task and print logs.
 # Runbook: docs/runbooks/ecs-migration-and-seed.md
 ecs-run-seed: _require-env
-	@$(MAKE) -s _ecs-run-task FAMILY=$(NAME_PREFIX)-$(ENV)-seed STREAM_PREFIX=seed
+	@$(MAKE) -s _ecs-run-task FAMILY=$(NAME_PREFIX)-$(ENV)-seed STREAM_PREFIX=seed CONTAINER=seed
 
 # Internal: shared task-run + poll-to-stopped + log-pull recipe. A task that never started has no
 # log stream, so a failed log fetch is noted and the exit-code check still runs and names the task.
@@ -440,19 +447,36 @@ _ecs-run-task:
 		PRIVATE_SUBNETS=$$(terraform output -json private_subnet_ids | jq -r '[.[] | tostring] | join(",")') && \
 		ECS_SG=$$(terraform output -raw ecs_security_group_id) && \
 		echo "🚀 Starting $(FAMILY)..." && \
-		TASK_ARN=$$(aws ecs run-task --cluster $(ECS_CLUSTER) --task-definition $(FAMILY) \
+		LAUNCH=$$(aws ecs run-task --cluster $(ECS_CLUSTER) --task-definition $(FAMILY) \
 			--launch-type FARGATE \
 			--network-configuration "awsvpcConfiguration={subnets=[$$PRIVATE_SUBNETS],securityGroups=[$$ECS_SG],assignPublicIp=DISABLED}" \
-			--region $(AWS_REGION) --query 'tasks[0].taskArn' --output text) && \
+			--region $(AWS_REGION) --query '{taskArn: tasks[0].taskArn, failures: failures}' --output json) && \
+		TASK_ARN=$$(echo "$$LAUNCH" | jq -r '.taskArn // empty') && \
+		if [ -z "$$TASK_ARN" ]; then echo "❌ ECS placed no $(FAMILY) task. Its failures:"; echo "$$LAUNCH" | jq -c '.failures'; exit 1; fi && \
 		echo "📋 TASK_ARN=$$TASK_ARN" && \
-		until s=$$(aws ecs describe-tasks --cluster $(ECS_CLUSTER) --tasks "$$TASK_ARN" --region $(AWS_REGION) --query 'tasks[0].lastStatus' --output text 2>/dev/null); [ "$$s" = "STOPPED" ]; do printf "."; sleep 10; done && \
-		echo "" && \
-		aws ecs describe-tasks --cluster $(ECS_CLUSTER) --tasks "$$TASK_ARN" --region $(AWS_REGION) --query 'tasks[0].{Status:lastStatus,ExitCode:containers[0].exitCode,StopCode:stopCode,Reason:stoppedReason}' --output json && \
+		echo "⏳ Waiting for $(FAMILY) to stop: a line per change of status, checked every 10s, gives up after about 15m (VERBOSE=1 prints every check)" && \
+		start=$$(date +%s) && last="" && n=0 && \
+		until s=$$(aws ecs describe-tasks --cluster $(ECS_CLUSTER) --tasks "$$TASK_ARN" --region $(AWS_REGION) --query 'tasks[0].lastStatus' --output text 2>/dev/null); [ "$$s" = "STOPPED" ]; do \
+			el=$$(( $$(date +%s) - start )); \
+			if [ "$$s" != "$$last" ] || [ -n "$(filter-out 0,$(VERBOSE))" ]; then printf "   %dm%02ds  %s\n" $$((el / 60)) $$((el % 60)) "$${s:-UNKNOWN}"; last=$$s; fi; \
+			n=$$((n+1)); \
+			if [ $$n -gt 90 ]; then \
+				echo "❌ $(FAMILY) has not stopped after about 15 minutes (last status: $${s:-unknown}) and may still be running. It is left running, since a migration stopped partway blocks the next one until it is resolved by hand. Do not start another until it stops."; \
+				echo "   Check it:  aws ecs describe-tasks --cluster $(ECS_CLUSTER) --tasks $$TASK_ARN --region $(AWS_REGION)"; \
+				echo "   Stop it only if it is stuck:  aws ecs stop-task --cluster $(ECS_CLUSTER) --task $$TASK_ARN --region $(AWS_REGION)"; \
+				exit 1; \
+			fi; \
+			case $$n in 79) echo "   ⚠ about 2m left before this wait gives up" ;; 85) echo "   ⚠ about 1m left before this wait gives up" ;; esac; \
+			sleep 10; \
+		done && \
+		el=$$(( $$(date +%s) - start )) && printf "   %dm%02ds  STOPPED\n" $$((el / 60)) $$((el % 60)) && \
+		RESULT=$$(aws ecs describe-tasks --cluster $(ECS_CLUSTER) --tasks "$$TASK_ARN" --region $(AWS_REGION) --query 'tasks[0].{Status:lastStatus,ExitCode:containers[?name==`$(CONTAINER)`] | [0].exitCode,StopCode:stopCode,Reason:stoppedReason,Containers:containers[].{name:name,exitCode:exitCode,reason:reason}}' --output json) && \
+		echo "$$RESULT" && \
 		TID=$$(echo "$$TASK_ARN" | awk -F/ '{print $$NF}') && \
 		echo "📜 Logs (task/$(STREAM_PREFIX)/$$TID):" && \
 		{ aws logs get-log-events --log-group-name "$(ECS_LOG_GROUP)" --log-stream-name "task/$(STREAM_PREFIX)/$$TID" --region $(AWS_REGION) --start-from-head --query 'events[].message' --output text \
 			|| echo "   (could not fetch the log stream; a task that never started has none)"; } && \
-		EC=$$(aws ecs describe-tasks --cluster $(ECS_CLUSTER) --tasks "$$TASK_ARN" --region $(AWS_REGION) --query 'tasks[0].containers[0].exitCode' --output text) && \
+		EC=$$(echo "$$RESULT" | jq -r '.ExitCode') && \
 		if [ "$$EC" != "0" ]; then echo "❌ $(FAMILY) exited $$EC: the task did not complete. Read the logs and the stop reason above, fix the cause, and run it again."; exit 1; fi && \
 		echo "✅ $(FAMILY) exited 0"
 
@@ -739,9 +763,29 @@ ecs-redeploy: _require-env
 	echo "🔄 Forcing new deployment of $$SVC on $(ECS_CLUSTER)..."; \
 	aws ecs update-service --cluster $(ECS_CLUSTER) --service "$$SVC" \
 		--force-new-deployment --region $(AWS_REGION) --no-cli-pager \
-		--query 'service.{Status:status,DesiredCount:desiredCount,RunningCount:runningCount}' --output json; \
-	echo "⏳ Waiting for $$SVC to stabilize..."; \
-	aws ecs wait services-stable --cluster $(ECS_CLUSTER) --services "$$SVC" --region $(AWS_REGION); \
+		--query 'service.{Status:status,DesiredCount:desiredCount,RunningCount:runningCount}' --output json || exit 1; \
+	echo "⏳ Waiting for $$SVC to stabilize: a line per change in the rollout, checked every 15s, gives up after about 10m (VERBOSE=1 prints every check)"; \
+	start=$$(date +%s); last=""; n=0; \
+	while :; do \
+		rows=$$(aws ecs describe-services --cluster $(ECS_CLUSTER) --services "$$SVC" --region $(AWS_REGION) \
+			--query 'services[0].deployments[].[status,rolloutState,runningCount,desiredCount,pendingCount]' --output text) \
+			|| { echo "❌ Could not read the deployments of $$SVC, which may still be rolling out. Check it:  aws ecs describe-services --cluster $(ECS_CLUSTER) --services $$SVC --region $(AWS_REGION)"; exit 1; }; \
+		now=$$(echo "$$rows" | awk -F'\t' '$$1 == "PRIMARY" { p = sprintf("new: %s of %s running, %s pending (%s)", $$3, $$4, $$5, $$2) } $$1 != "PRIMARY" && NF { o = o sprintf("; old: %s running", $$3) } END { print p o }'); \
+		el=$$(( $$(date +%s) - start )); \
+		if [ "$$now" != "$$last" ] || [ -n "$(filter-out 0,$(VERBOSE))" ]; then printf "   %dm%02ds  %s\n" $$((el / 60)) $$((el % 60)) "$$now"; last=$$now; fi; \
+		if echo "$$rows" | awk -F'\t' '$$2 == "FAILED" { failed = 1 } END { exit !failed }'; then \
+			echo "❌ The rollout FAILED: ECS marked a deployment of $$SVC failed ($$now); with the circuit breaker's rollback on, it returns the service to the previous deployment. The service's events say why:  aws ecs describe-services --cluster $(ECS_CLUSTER) --services $$SVC --region $(AWS_REGION) --query 'services[0].events[:5]'"; \
+			exit 1; \
+		fi; \
+		if [ "$$(echo "$$rows" | grep -c .)" = "1" ] && echo "$$rows" | awk -F'\t' '$$1 == "PRIMARY" && $$3 == $$4 && $$2 != "IN_PROGRESS" { ok = 1 } END { exit !ok }'; then break; fi; \
+		n=$$((n+1)); \
+		if [ $$n -ge 40 ]; then \
+			echo "❌ $$SVC did not stabilize within about 10 minutes. Still unfinished: $$now. The rollout may yet complete; check it:  aws ecs describe-services --cluster $(ECS_CLUSTER) --services $$SVC --region $(AWS_REGION)"; \
+			exit 1; \
+		fi; \
+		case $$n in 32) echo "   ⚠ about 2m left before this wait gives up" ;; 36) echo "   ⚠ about 1m left before this wait gives up" ;; esac; \
+		sleep 15; \
+	done; \
 	echo "✅ $$SVC stable on the new deployment"
 
 # Run seed-ecs.ts against the local docker-compose dev DB. Catches
@@ -1114,6 +1158,13 @@ _browser-build:
 		cp -R .next/static .next/standalone/app/.next/static && \
 		cp -R public .next/standalone/app/public
 
+# Docker reports its architecture in Go's naming (amd64, arm64). frostfall and emberfall ship
+# Linux builds for x86_64 and arm64 only, so any other architecture maps to nothing and each
+# install stops there and names it, rather than fetching an x86_64 build that fails later
+# inside the Playwright container.
+DOCKER_SERVER_ARCH = $(shell docker version --format '{{.Server.Arch}}' 2>/dev/null)
+LINUX_TOOL_ARCH = $(if $(filter amd64 x86_64,$(DOCKER_SERVER_ARCH)),x86_64,$(if $(filter arm64 aarch64,$(DOCKER_SERVER_ARCH)),arm64))
+
 # frostfall, the accessibility scanner (https://github.com/aquia-inc/frostfall). It runs
 # inside the Playwright container on that image's Chromium, so this fetches the Linux build
 # for Docker's architecture, not the host's. Each tarball's sha256 is pinned here and must
@@ -1122,15 +1173,16 @@ _browser-build:
 # fetched and checked again rather than run. Moving to a new version means changing all
 # five values. The hash tool is sha256sum where it exists (minimal Linux images have it and
 # no Perl for shasum), else shasum -a 256; both print `hash  file`.
-FROSTFALL_VERSION := 1.6.1
-FROSTFALL_SHA256_Linux_x86_64 := 43925281c28f2a1055057001ded04561c68212d7f9de429b32f8347e762ebed4
-FROSTFALL_SHA256_Linux_arm64 := 701883792dcc8cb5250d65e8085f68f2c6443184ab394b25dc2a988a41018bc9
-FROSTFALL_BIN_SHA256_Linux_x86_64 := 978280478a1da0243bd072644a95079dd82dbc919fec4075bc0d508b6bd21828
-FROSTFALL_BIN_SHA256_Linux_arm64 := ce9b8b55bc8d9d010469f3bc8a90524024682beb72452c72caeb409c4e7fe5a2
-FROSTFALL_ARCH = $(if $(filter arm64 aarch64,$(shell docker version --format '{{.Server.Arch}}' 2>/dev/null)),arm64,x86_64)
+FROSTFALL_VERSION := 1.9.0
+FROSTFALL_SHA256_Linux_x86_64 := 310a6fc45a2de1a7e7efb4e597b825de29c9cce44e52714fb9b2f112fdbe21dc
+FROSTFALL_SHA256_Linux_arm64 := 2b28b7af644cd1ed717afc37cc16256896727522c8346c309621e5d0288f4591
+FROSTFALL_BIN_SHA256_Linux_x86_64 := 883ccaadececc4ac585c20dc80b42e9160985c971d37c327c9644e39443c0e97
+FROSTFALL_BIN_SHA256_Linux_arm64 := d441df75aa7fae02f1d8566c004f4ea8e4c7c600386cee1fab7db088eef736d3
+FROSTFALL_ARCH = $(LINUX_TOOL_ARCH)
 FROSTFALL_BIN = app/.frostfall/$(FROSTFALL_VERSION)/Linux_$(FROSTFALL_ARCH)/frostfall
 
 _install-frostfall: check-docker
+	@[ -n "$(FROSTFALL_ARCH)" ] || { echo "_install-frostfall: frostfall has no Linux build for Docker's architecture '$(DOCKER_SERVER_ARCH)'; it ships x86_64 (amd64) and arm64 only"; exit 1; }
 	@set -e; bin="$(FROSTFALL_BIN)"; asset="frostfall_Linux_$(FROSTFALL_ARCH).tar.gz"; \
 	want="$(FROSTFALL_SHA256_Linux_$(FROSTFALL_ARCH))"; \
 	want_bin="$(FROSTFALL_BIN_SHA256_Linux_$(FROSTFALL_ARCH))"; \
@@ -1165,10 +1217,11 @@ EMBERFALL_SHA256_Linux_x86_64 := f2f873b0fe7a3ba7a174846b2fe5b266fa6c1b284570a0b
 EMBERFALL_SHA256_Linux_arm64 := 2239882d36340ef0144ef31f5ae099564d059597b8220a1f6527ab3a51b26248
 EMBERFALL_BIN_SHA256_Linux_x86_64 := d2f64192376cbb23392e4f8825c9437427239453fc5554772b0930b66421d70a
 EMBERFALL_BIN_SHA256_Linux_arm64 := b5834e0c9c12183097f1427a0ffc347786860ccecacc8304421a3352972fabfc
-EMBERFALL_ARCH = $(if $(filter arm64 aarch64,$(shell docker version --format '{{.Server.Arch}}' 2>/dev/null)),arm64,x86_64)
+EMBERFALL_ARCH = $(LINUX_TOOL_ARCH)
 EMBERFALL_BIN = app/.emberfall/$(EMBERFALL_VERSION)/Linux_$(EMBERFALL_ARCH)/emberfall
 
 _install-emberfall: check-docker
+	@[ -n "$(EMBERFALL_ARCH)" ] || { echo "_install-emberfall: emberfall has no Linux build for Docker's architecture '$(DOCKER_SERVER_ARCH)'; it ships x86_64 (amd64) and arm64 only"; exit 1; }
 	@set -e; bin="$(EMBERFALL_BIN)"; asset="emberfall_Linux_$(EMBERFALL_ARCH).tar.gz"; \
 	want="$(EMBERFALL_SHA256_Linux_$(EMBERFALL_ARCH))"; \
 	want_bin="$(EMBERFALL_BIN_SHA256_Linux_$(EMBERFALL_ARCH))"; \
@@ -1261,7 +1314,7 @@ ci-check-links:
 
 # Local full check against the database: static format gate (hard) + live HTTP
 # probe (report-only). Collects every url-bearing column (ReferenceLink, NistLink,
-# DataSource, and URLs embedded in NistControl.referencePolicy + discussion). Requires the dev
+# DataSource, and URLs embedded in NistControl.discussion). Requires the dev
 # DB to be up (make db-up) and DATABASE_URL set; defaults to the local dev DSN.
 DATABASE_URL ?= $(DEV_DB_URL)?sslmode=disable
 # Live link check of the seed URLs straight from the committed SQL (no DB needed):

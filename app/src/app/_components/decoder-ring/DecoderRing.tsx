@@ -81,9 +81,31 @@ export default function DecoderRing({
   // opens at its own address the same way.
   const hrefFor = (controlNumber: string) =>
     controlHref(controlNumber, null, filterSearch);
+  const showCake = !isLoading && !error && families;
 
   return (
     <div className="bg-surface-canvas text-ink selection:bg-accent-muted min-h-screen font-sans">
+      {/* The first Tab stop, past the header and filters to the cake, once it is drawn. */}
+      {showCake && (
+        <a
+          href="#controls"
+          // Focusable only for this move: a lasting tabIndex would take focus on any click
+          // in the cake, and a dialog would then give focus back there, not to its chip.
+          onClick={(e) => {
+            const to = document.getElementById("controls");
+            if (!to) return;
+            e.preventDefault();
+            to.tabIndex = -1;
+            to.focus();
+            to.addEventListener("blur", () => to.removeAttribute("tabindex"), {
+              once: true,
+            });
+          }}
+          className="bg-surface text-ink border-border-strong sr-only z-50 rounded-lg border px-3 py-1.5 text-sm font-medium focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+        >
+          Skip to the controls
+        </a>
+      )}
       {/* HEADER SECTION */}
       <header className="border-border bg-surface border-b px-6 pt-3 pb-3 shadow-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
@@ -98,77 +120,83 @@ export default function DecoderRing({
             </span>
           </h1>
           <p className="text-ink-muted mx-auto max-w-3xl text-sm leading-relaxed">
-            A visual bridge between{" "}
+            {product.bannerIntro.lead}{" "}
             <span className="text-ink font-semibold">
-              {product.bannerTitle}
+              {product.bannerIntro.source}
             </span>{" "}
-            and{" "}
+            {product.bannerIntro.bridge}{" "}
             <span className="text-ink font-semibold">
-              Zero Trust Architecture
+              {product.bannerIntro.target}
             </span>
-            . Select a control below to view specific implementation guidance.
+            {product.bannerIntro.close}
+            <br /> Select a control below to view specific implementation
+            guidance.
           </p>
         </div>
       </header>
 
-      {/* LOADING STATE */}
-      {isLoading && (
-        <div className="flex min-h-[400px] items-center justify-center">
-          <div className="text-center">
-            <div className="border-accent mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-t-transparent"></div>
-            <p className="text-ink-muted">{product.loadingMessage}</p>
-          </div>
-        </div>
-      )}
-
-      {/* ERROR STATE */}
-      {error && (
-        <div className="mx-auto max-w-3xl p-8">
-          <div className="border-error/30 bg-error-subtle rounded-lg border p-6 text-center">
-            <p className="text-error text-lg font-semibold">
-              Failed to load controls
-            </p>
-            <p className="text-error mt-2 text-sm">{error.message}</p>
-          </div>
-        </div>
-      )}
-
-      {/* SUCCESS STATE */}
-      {!isLoading && !error && families && (
-        <>
-          {/* FILTER + SEARCH BAR */}
-          <div className="mx-auto mb-3 flex max-w-[96rem] flex-col gap-2 px-4 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <SearchTypeahead hrefFor={hrefFor} controls={controls} />
-              <Link
-                href={toExport("/export", query)}
-                className="border-border-strong bg-surface text-ink hover:bg-surface-muted rounded-lg border px-3 py-1.5 text-sm font-medium"
-              >
-                {isActive ? "Export this view" : "Export"}
-              </Link>
+      <main>
+        {/* LOADING STATE */}
+        {isLoading && (
+          <div className="flex min-h-[400px] items-center justify-center">
+            <div className="text-center">
+              <div className="border-accent mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-t-transparent"></div>
+              <p className="text-ink-muted">{product.loadingMessage}</p>
             </div>
-            <FilterBar
-              families={families}
-              reflow={reflow}
-              onToggleReflow={() => setReflow((r) => !r)}
-              onClear={() => {
-                void clear();
-                setReflow(false);
-              }}
-            />
           </div>
+        )}
 
-          {/* LAYER CAKE VISUALIZATION */}
-          <LayerCakeVisualization
-            families={families}
-            query={query}
-            textMatches={textMatches}
-            isActive={isActive}
-            reflow={reflow}
-            hrefFor={hrefFor}
-          />
-        </>
-      )}
+        {/* ERROR STATE */}
+        {error && (
+          <div className="mx-auto max-w-3xl p-8">
+            <div className="border-error/30 bg-error-subtle rounded-lg border p-6 text-center">
+              <p className="text-error text-lg font-semibold">
+                Failed to load controls
+              </p>
+              <p className="text-error mt-2 text-sm">{error.message}</p>
+            </div>
+          </div>
+        )}
+
+        {/* SUCCESS STATE */}
+        {showCake && (
+          <>
+            {/* FILTER + SEARCH BAR */}
+            <div className="mx-auto mb-3 flex max-w-[96rem] flex-col gap-2 px-4 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SearchTypeahead hrefFor={hrefFor} controls={controls} />
+                <Link
+                  href={toExport("/export", query)}
+                  className="border-border-strong bg-surface text-ink hover:bg-surface-muted rounded-lg border px-3 py-1.5 text-sm font-medium"
+                >
+                  {isActive ? "Export this view" : "Export"}
+                </Link>
+              </div>
+              <FilterBar
+                families={families}
+                reflow={reflow}
+                onToggleReflow={() => setReflow((r) => !r)}
+                onClear={() => {
+                  void clear();
+                  setReflow(false);
+                }}
+              />
+            </div>
+
+            {/* LAYER CAKE VISUALIZATION */}
+            <div id="controls" className="outline-none">
+              <LayerCakeVisualization
+                families={families}
+                query={query}
+                textMatches={textMatches}
+                isActive={isActive}
+                reflow={reflow}
+                hrefFor={hrefFor}
+              />
+            </div>
+          </>
+        )}
+      </main>
 
       {/* FOOTER */}
       <footer className="border-border text-ink-muted border-t py-8 text-center text-sm">

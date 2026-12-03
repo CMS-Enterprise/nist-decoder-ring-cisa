@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertExpectations } from "../../catalog/expectations.js";
+import { assertExpectations } from "../../nist-catalog/expectations.js";
 import type { LiveResultRow } from "../../reference-links/lib/live-results.js";
 import {
   resolveReferences,

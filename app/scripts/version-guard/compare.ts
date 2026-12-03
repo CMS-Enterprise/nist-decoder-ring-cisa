@@ -106,6 +106,29 @@ export function checkRepoConsistency(
 }
 
 /**
+ * code.json describes the repository for the federal source code inventory and states the
+ * version too. Where a repository has one at its root, `make set-version` writes it with
+ * app/package.json's version, but a version bumped any other way would leave it behind and
+ * the release would be tagged with a stale code.json, so a disagreement is an error. A tree
+ * with no code.json at its root has nothing to compare.
+ */
+export function checkCodeJsonVersion(
+  packageVersion: string,
+  codeJsonVersion: string | undefined,
+): Finding[] {
+  if (codeJsonVersion === undefined || codeJsonVersion === packageVersion) {
+    return [];
+  }
+  return [
+    {
+      severity: "error",
+      code: "CODE_JSON_VERSION_MISMATCH",
+      message: `code.json's version is ${codeJsonVersion} but app/package.json is ${packageVersion}. make set-version writes the two together; set code.json's version to ${packageVersion}.`,
+    },
+  ];
+}
+
+/**
  * Online invariant, the one that catches a real regression: what the repo would
  * apply versus what is actually running.
  *

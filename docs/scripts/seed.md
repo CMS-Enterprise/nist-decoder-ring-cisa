@@ -9,12 +9,12 @@ Loads one catalog's seed SQL into the database `DATABASE_URL` names. It is the c
 ## Usage
 
 ```bash
-make db-seed                       # this line's catalog into this line's dev database
+make db-seed                       # the catalog into this checkout's dev database
 make db-seed CATALOG=<name>        # another catalog under seed-sql/
 cd app && SEED_CATALOG=nist-800-53 yarn prisma db seed   # by hand; DATABASE_URL from app/.env
 ```
 
-`make db-seed` runs `make db-seed-check` first and refuses a `DATABASE_URL` that names another line's database in the shared dev container.
+`make db-seed` runs `make db-seed-check` first and refuses a `DATABASE_URL` that names another checkout's database in the shared dev container.
 
 ## Notes
 

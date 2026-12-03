@@ -28,36 +28,42 @@ interface FamilyColumnProps {
  * The four Zero Trust states a chip can show: base only, base and enhancements,
  * enhancements only, and none. Each has its own color and its own glyph, so the state
  * is never carried by color alone (WCAG 1.4.1), and the chip's accessible name says it
- * in words. The fills also step in lightness, darker for more coverage, so they part in
- * grayscale too (globals.css). The legend in LayerCakeVisualization reads this same list,
- * so the two cannot drift. Text on each fill is at least 5.4:1, and stays above 4.5:1 on
- * hover; docs/architecture/color-tokens.md has the pairs.
+ * in words. The fills also step in lightness (darker for more coverage in light, lighter
+ * in dark), so they part in grayscale too (globals.css). The legend in
+ * LayerCakeVisualization reads this same list, so the two cannot drift, and draws the
+ * fills without the hover. Text on each fill is at least 5.4:1 in either theme, and
+ * stays above 4.5:1 on hover; a hover that brightens one theme's fill darkens the other's
+ * where that keeps it so. docs/architecture/color-tokens.md has the pairs.
  */
 export const ZT_STATES = [
   {
     status: "zero-trust-aligned",
     label: "ZT Aligned",
     glyph: "●",
-    chip: "border-ink/25 bg-state-aligned text-on-accent hover:brightness-110",
+    chip: "border-ink/25 bg-state-aligned text-on-accent",
+    hover: "hover:brightness-110",
   },
   {
     status: "zt-aligned-with-enhancements",
     label: "ZT Aligned + Enhancements",
     glyph: "◆",
-    chip: "border-ink/25 bg-state-aligned-enh text-on-accent hover:brightness-150 dark:hover:brightness-90",
+    chip: "border-ink/25 bg-state-aligned-enh text-on-accent",
+    hover: "hover:brightness-150 dark:hover:brightness-90",
   },
   {
     status: "zt-via-enhancements",
     label: "ZT Enhancements",
     glyph: "▲",
-    chip: "border-border-strong bg-state-enh text-ink hover:brightness-110",
+    chip: "border-border-strong bg-state-enh text-ink",
+    hover: "hover:brightness-110",
   },
   {
     status: "compliance",
     // The product names the mapping a control is missing from.
     label: null,
     glyph: "○",
-    chip: "border-border-strong bg-state-none text-state-none-ink hover:brightness-95",
+    chip: "border-border-strong bg-state-none text-state-none-ink",
+    hover: "hover:brightness-95",
   },
 ] as const;
 
@@ -125,9 +131,17 @@ export default function FamilyColumn({
             const dimmed =
               isActive && !reflow && !matchesQuery(control, query, textMatches);
             // The ring divides by the cake's zoom (LayerCakeVisualization sets
-            // --cake-scale) so it stays 2px on screen at the overview zoom.
+            // --cake-scale) so it stays 2px on screen at the overview zoom. Rounded up
+            // to a whole pixel, since the browser snaps an outline down to one and would
+            // draw it under 2px. The chips stack closer than the ring reaches, so the
+            // focused chip is lifted, or the next chip paints over its lower edge. Lifted,
+            // the ring lies over its neighbors, and over a chip close to the focus color
+            // it all but vanishes, so a canvas-colored shadow reaching 2px past it draws a
+            // band of canvas on each side of the ring: it shows against any chip it covers.
+            // That shadow takes the place of shadow-md, so the band also casts shadow-md's
+            // drop shadow, grown by the band's width, and the lifted chip keeps one.
             const baseClass =
-              "cursor-pointer truncate rounded-md border px-3 py-3 text-center text-sm font-bold shadow-md transition-all focus-visible:[outline-width:calc(2px/var(--cake-scale,1))] focus-visible:[outline-offset:calc(2px/var(--cake-scale,1))]";
+              "cursor-pointer truncate rounded-md border px-3 py-3 text-center text-sm font-bold shadow-md transition-all focus-visible:relative focus-visible:z-[1] focus-visible:[outline-width:round(up,calc(2px/var(--cake-scale,1)),1px)] focus-visible:[outline-offset:round(up,calc(2px/var(--cake-scale,1)),1px)] focus-visible:[--chip-band:round(up,calc(6px/var(--cake-scale,1)),1px)] focus-visible:[box-shadow:0_0_0_var(--chip-band)_var(--color-surface-canvas),0_4px_6px_calc(var(--chip-band)_-_1px)_rgb(0_0_0/0.1),0_2px_4px_calc(var(--chip-band)_-_2px)_rgb(0_0_0/0.1)]";
             const state = ztStateOf(control.status);
             // A control a Zero Trust filter matches only through an enhancement
             // opens on that enhancement's tab.
@@ -156,11 +170,11 @@ export default function FamilyColumn({
                 inert={dimmed}
                 // For a closing dialog to give focus back to (chipFor).
                 data-control-chip={control.id}
-                className={`${baseClass} ${state.chip} ${dimmed ? "opacity-30 grayscale" : ""}`}
+                className={`${baseClass} ${state.chip} ${state.hover} ${dimmed ? "opacity-30 grayscale" : ""}`}
                 title={control.name}
                 // Named in full rather than through a visually hidden suffix, whose
                 // spacing the name computation does not keep.
-                aria-label={`${control.id}, ${state.label ?? product.baselineChipLabel}${
+                aria-label={`${control.id}, ${control.name}, ${state.label ?? product.baselineChipLabel}${
                   through
                     ? `, matches through enhancement (${splitControlId(through).enhancement})`
                     : ""

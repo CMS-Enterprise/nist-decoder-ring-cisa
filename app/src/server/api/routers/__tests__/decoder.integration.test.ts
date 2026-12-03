@@ -48,15 +48,6 @@ import { ZT_GUIDANCE_PENDING } from "../decoder";
 // without changing what the router queries. Same pattern as decoder.test.ts.
 vi.mock("~/server/db", () => ({ db: {} }));
 
-// ~/config/product reaches ~/env too, and the db stub above does not cover that
-// path. The container's URL only arrives later, through inject(), so a
-// placeholder satisfies the schema at import. Nothing connects through it: the
-// real client arrives through ctx.db.
-vi.hoisted(() => {
-  process.env.DATABASE_URL ??=
-    "postgresql://placeholder:placeholder@localhost:5432/placeholder";
-});
-
 // Same graph reaches next-auth through ~/server/auth. publicProcedure never
 // reads the session, so a stub is enough.
 vi.mock("~/server/auth", () => ({
@@ -83,7 +74,7 @@ afterAll(async () => {
 //
 // Exact equality rather than "contains at least these", deliberately. A looser
 // assertion would let an ADDED key through, and the added key is the failure
-// this program most needs to catch: the Standard product must carry no other
+// this test most needs to catch: the app must carry no other
 // catalog's content, so a product-specific field leaking into a shared payload has to fail a
 // test rather than ship. The cost is that a legitimately additive field fails
 // here until the list is updated — which is the intended review moment, where

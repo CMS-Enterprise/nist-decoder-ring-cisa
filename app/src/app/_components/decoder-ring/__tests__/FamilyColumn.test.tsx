@@ -86,8 +86,8 @@ function family(controls: NistControl[]): ControlFamily {
   return { id: "AC", name: "Access Control", controls };
 }
 
-// A chip's accessible name is its id, then its Zero Trust state ("AC-02, ZT Aligned").
-// Hidden elements included, since a dimmed chip is inert.
+// A chip's accessible name is its id, its name, then its Zero Trust state
+// ("AC-02, Account Management, ZT Aligned"). Hidden elements included, since a dimmed chip is inert.
 function controlLink(id: string): HTMLElement {
   const escaped = id.replace(/[()]/g, "\\$&");
   return screen.getByRole("link", {
@@ -432,15 +432,30 @@ describe("FamilyColumn — chip per ZT alignment state", () => {
   // Each state has its own color token and its own glyph, and the chip's name says it,
   // so the state is never shown by color alone.
   it.each([
-    ["zero-trust-aligned", "bg-state-aligned", "●", "AC-02, ZT Aligned"],
+    [
+      "zero-trust-aligned",
+      "bg-state-aligned",
+      "●",
+      "AC-02, Account Management, ZT Aligned",
+    ],
     [
       "zt-aligned-with-enhancements",
       "bg-state-aligned-enh",
       "◆",
-      "AC-02, ZT Aligned + Enhancements",
+      "AC-02, Account Management, ZT Aligned + Enhancements",
     ],
-    ["zt-via-enhancements", "bg-state-enh", "▲", "AC-02, ZT Enhancements"],
-    ["compliance", "bg-state-none", "○", "AC-02, Not in CISA's mapping"],
+    [
+      "zt-via-enhancements",
+      "bg-state-enh",
+      "▲",
+      "AC-02, Account Management, ZT Enhancements",
+    ],
+    [
+      "compliance",
+      "bg-state-none",
+      "○",
+      "AC-02, Account Management, Not in CISA's mapping",
+    ],
   ] as const)(
     "renders %s with %s, the %s glyph, and its state in the name",
     (status, bgClass, glyph, name) => {

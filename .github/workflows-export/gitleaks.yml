@@ -1,0 +1,38 @@
+# nist-decoder-ring-cisa's secret scan, as a workflow a fork can enable.
+#
+# This repository runs no CI of its own. The scan checks every push and pull
+# request, over the full history, for committed secrets, with the rules in
+# .github/.gitleaks.toml. To run it in your own CI:
+#
+#   1. Copy this file into .github/workflows/.
+#   2. Uncomment everything below the line of dashes.
+#   3. Set `runs-on` to runners your organisation allows.
+#
+# The rules allow the Yarn release under app/.yarn/releases/, a minified
+# third-party bundle whose encoded strings look like keys.
+#
+# Actions are pinned to full commit SHAs; keep them pinned when you update them.
+# ------------------------------------------------------------------------------
+# name: Check for Secrets
+#
+# on:
+#   pull_request:
+#   push:
+#
+# permissions:
+#   contents: read
+#
+# jobs:
+#   scan-for-secrets:
+#     name: Run gitleaks
+#     runs-on: ubuntu-latest
+#     steps:
+#       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+#         with:
+#           fetch-depth: 0
+#           persist-credentials: false
+#
+#       - name: Check for GitLeaks
+#         uses: gacts/gitleaks@cefb14c48dd747562cb3de7727c1fdb4001839ec # v1.4.0
+#         with:
+#           config-path: .github/.gitleaks.toml

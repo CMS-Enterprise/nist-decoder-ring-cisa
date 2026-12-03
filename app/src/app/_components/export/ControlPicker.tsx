@@ -7,8 +7,6 @@ import { api } from "~/trpc/react";
 
 const MAX_RESULTS = 20;
 
-// The `!` classes override the design system's unlayered list and button rules.
-
 /**
  * Search the catalog's controls and enhancements by id or name and add them as picks. The
  * results are a plain list of buttons rather than a combobox, so each is reached by Tab.
@@ -69,8 +67,7 @@ export default function ControlPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      {/* my-0!: the design system's unlayered label rule otherwise adds a top margin. */}
-      <label htmlFor={inputId} className="text-ink my-0! text-sm font-medium">
+      <label htmlFor={inputId} className="text-ink my-0 text-sm font-medium">
         Pick controls or enhancements
       </label>
       <input
@@ -94,16 +91,16 @@ export default function ControlPicker({
         aria-label="Matching controls"
         className={
           results.length > 0
-            ? "border-border bg-surface m-0! max-h-64 w-full max-w-md list-none! overflow-auto rounded-lg border p-0!"
+            ? "border-border bg-surface m-0 max-h-64 w-full max-w-md list-none overflow-auto rounded-lg border p-0"
             : "hidden"
         }
       >
         {results.map((c) => (
-          <li key={c.id} className="m-0!">
+          <li key={c.id} className="m-0">
             <button
               type="button"
               onClick={() => add(c.id)}
-              className="hover:bg-surface-canvas focus-visible:bg-accent-subtle flex! w-full items-baseline gap-2 px-3 py-1.5 text-left text-sm"
+              className="hover:bg-surface-canvas focus-visible:bg-accent-subtle flex w-full items-baseline gap-2 px-3 py-1.5 text-left text-sm"
             >
               <span
                 className={
@@ -134,10 +131,10 @@ export default function ControlPicker({
       {picks.length > 0 && (
         <ul
           aria-label="Picked controls"
-          className="m-0! flex! list-none! flex-row! flex-wrap! items-center gap-1.5 p-0!"
+          className="m-0 flex list-none flex-row flex-wrap items-center gap-1.5 p-0"
         >
           {chips.map((id) => (
-            <li key={id} className="m-0!">
+            <li key={id} className="m-0">
               <button
                 type="button"
                 onClick={() =>
@@ -158,7 +155,7 @@ export default function ControlPicker({
               </button>
             </li>
           ))}
-          <li className="m-0!">
+          <li className="m-0">
             <button
               type="button"
               onClick={() => remove([])}

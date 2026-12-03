@@ -74,7 +74,7 @@ cd app && yarn prisma migrate dev --name describe_your_changes
 
 **When:** You switch branches, or pull schema changes on the branch you are already on. These are two different problems and only one of them is a migration.
 
-**Each checkout keeps its own database.** Branches with different migration directories cannot share one database: switching would hand `migrate deploy` entries it records as unapplied whose changes are already present under another name. Each checkout therefore names its own database in the shared container (`DEV_DB_NAME`, `zt_decoder_ring_standard` by default), and moving between checkouts leaves each intact. What a switch does need is a client generated for the branch you are on:
+**Each checkout keeps its own database.** Branches with different migration directories cannot share one database: switching would hand `migrate deploy` entries it records as unapplied whose changes are already present under another name. Each checkout therefore names its own database in the shared container (`DEV_DB_NAME`, `zt_decoder_ring_nist` by default), and moving between checkouts leaves each intact. What a switch does need is a client generated for the branch you are on:
 
 **Commands:**
 ```bash
@@ -223,7 +223,7 @@ cp .env.example .env
 
 # Verify DATABASE_URL is set
 grep DATABASE_URL .env
-# Should show: DATABASE_URL="postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_standard"
+# Should show: DATABASE_URL="postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_nist"
 ```
 
 ---
@@ -247,7 +247,7 @@ make local-status
 
 # Test connection: a psql shell on this checkout's database (\q to quit)
 make db-shell
-# By hand: psql "postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_standard" -c "SELECT 1;"
+# By hand: psql "postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_nist" -c "SELECT 1;"
 ```
 
 ---

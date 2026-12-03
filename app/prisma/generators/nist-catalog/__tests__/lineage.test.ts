@@ -3,7 +3,10 @@
  * files that carry them (15 and 16).
  */
 
+import type * as NodeFs from "node:fs";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LINE } from "../line.js";
 
 // The writer imports from "node:fs"; mock that module, not "fs", or the writes reach disk.
 const { mockedWriteFileSync } = vi.hoisted(() => ({
@@ -11,8 +14,7 @@ const { mockedWriteFileSync } = vi.hoisted(() => ({
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- importOriginal requires import() type syntax
-  const actual = await importOriginal<typeof import("node:fs")>();
+  const actual = await importOriginal<typeof NodeFs>();
   return {
     ...actual,
     default: { ...actual, writeFileSync: mockedWriteFileSync },
@@ -315,9 +317,9 @@ describe("the lineage files", () => {
   it("cleanup truncates the lineage before the controls it names", () => {
     writeCleanupSql(OUT, NOTE);
     const body = sql();
-    expect(body.indexOf('"ControlLineage"')).toBeGreaterThan(-1);
-    expect(body.indexOf('"ControlLineage"')).toBeLessThan(
-      body.indexOf('"NistControl"'),
+    expect(body.indexOf(`"${LINE.tables.lineage}"`)).toBeGreaterThan(-1);
+    expect(body.indexOf(`"${LINE.tables.lineage}"`)).toBeLessThan(
+      body.indexOf(`"${LINE.tables.control}"`),
     );
   });
 
@@ -344,7 +346,7 @@ describe("the lineage files", () => {
     expect(sql()).toContain("'WITHDRAWN'");
     expect(sql()).toContain("1 withdrawn controls, 1 of them enhancements");
     expect(sql()).toContain(
-      `UPDATE "NistControl" SET "parentControlId" = 'ctrl_ac-02_r520' WHERE "id" = 'ctrl_ac-02_10__r520';`,
+      `UPDATE "${LINE.tables.control}" SET "parentControlId" = 'ctrl_ac-02_r520' WHERE "id" = 'ctrl_ac-02_10__r520';`,
     );
   });
 

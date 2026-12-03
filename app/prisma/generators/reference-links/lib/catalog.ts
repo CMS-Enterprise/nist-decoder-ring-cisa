@@ -13,12 +13,15 @@
  * Pure. Covered by catalog.test.ts.
  */
 
-import { isWithdrawn, zeroPaddedLabel } from "../../catalog/oscal-parser.js";
+import {
+  isWithdrawn,
+  zeroPaddedLabel,
+} from "../../nist-catalog/oscal-parser.js";
 import type {
   OscalCatalog,
   OscalControl,
   OscalGroup,
-} from "../../catalog/types.js";
+} from "../../nist-catalog/types.js";
 
 export interface ReferenceResource {
   uuid: string;

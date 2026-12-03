@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OscalCatalog } from "../../catalog/types.js";
+import type { OscalCatalog } from "../../nist-catalog/types.js";
 import {
   collectControlReferences,
   extractCatalogUrls,

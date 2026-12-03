@@ -757,3 +757,49 @@ describe("LayerCakeVisualization — count banner + zoom controls", () => {
     });
   });
 });
+
+describe("LayerCakeVisualization — the cake's scale, for the chips' focus ring", () => {
+  // The chips divide their focus ring by --cake-scale, so the canvas has to carry the
+  // library's live scale from its first frame and through every zoom after.
+  type Callback = (ref: unknown) => void;
+  const callback = (name: string) => wrapperProps.current[name] as Callback;
+  const at = (scale: number) => ({ state: { scale } });
+
+  function renderCake() {
+    render(
+      <LayerCakeVisualization
+        families={[acFamily]}
+        query={EMPTY_QUERY}
+        isActive={false}
+        reflow={false}
+        hrefFor={hrefFor}
+      />,
+    );
+    const chip = screen.getByRole("link", { name: /^AC-02,/ });
+    // The element the scale is set on: the canvas the chips sit in.
+    return () =>
+      chip
+        .closest<HTMLElement>('[style*="--cake-scale"]')
+        ?.style.getPropertyValue("--cake-scale");
+  }
+
+  it("sets the library's scale on the canvas when it starts", () => {
+    const scale = renderCake();
+    callback("onInit")(at(0.5));
+    expect(scale()).toBe("0.5");
+  });
+
+  it("follows a zoom, and leaves the canvas alone on a pan", () => {
+    const scale = renderCake();
+    callback("onInit")(at(0.5));
+    callback("onTransform")(at(0.23));
+    expect(scale()).toBe("0.23");
+    // A pan reports the same scale every frame; rewriting it would restyle every chip.
+    const canvas = screen
+      .getByRole("link", { name: /^AC-02,/ })
+      .closest<HTMLElement>('[style*="--cake-scale"]')!;
+    canvas.style.setProperty("--cake-scale", "unchanged");
+    callback("onTransform")(at(0.23));
+    expect(scale()).toBe("unchanged");
+  });
+});

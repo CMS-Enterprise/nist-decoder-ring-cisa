@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Docs: docs/runbooks/rds-snapshot-restore.md ("Restore-only drill: make db-dr-test")
 # Disaster-recovery dry-run helper for the <name_prefix>-<env> RDS instance.
 #
 # `restore`  — snapshot <name_prefix>-<env>, restore it to a throwaway instance

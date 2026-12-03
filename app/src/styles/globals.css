@@ -3,7 +3,7 @@
 /* Semantic color tokens. Components set color only through these names (bg-surface,
    text-ink-muted, border-border-strong, ...), never a raw palette class, so a theme is a
    set of values for the same names. Light values are USWDS 3.14.0 system colors, copied
-   rather than installed: Standard runs Tailwind with no Sass pipeline. Each value's USWDS
+   rather than installed: the app runs Tailwind with no Sass pipeline. Each value's USWDS
    name is beside it, and docs/architecture/color-tokens.md has the pair each one was
    checked against and the ratio. The dark theme, below, redefines the same names. */
 @theme {

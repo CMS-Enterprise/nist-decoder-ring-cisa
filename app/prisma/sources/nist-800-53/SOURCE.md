@@ -28,7 +28,7 @@ JSON is the only form with a published JSON Schema (`oscal_catalog_schema.json`,
 
 ## Moving the pin
 
-Change the commit above and `PIN` and `EXPECTED_BLOB_SHA` in `app/prisma/generators/catalog/fetch-inputs.ts` together, re-download, record the new blob SHAs here, regenerate, and rebuild the reference links (`make reference-links-build`), whose provenance names this pin. The counts declared in `generate-seed.ts` are measured floors against this pin: if they fail after a pin move, that is the gate working — read the delta before widening a bound.
+Change the commit above and `PIN` and `EXPECTED_BLOB_SHA` in `app/prisma/generators/nist-catalog/fetch-inputs.ts` together, re-download, record the new blob SHAs here, regenerate, and rebuild the reference links (`make reference-links-build`), whose provenance names this pin. The counts declared in `generate-seed.ts` are measured floors against this pin: if they fail after a pin move, that is the gate working — read the delta before widening a bound.
 
 When the pin moves to a new release, the release it leaves becomes the previous release below, with `PREVIOUS_PIN`, `PREVIOUS_CATALOG` and `PREVIOUS_BLOB_SHA` in `fetch-inputs.ts` moved with it, so the delta stays one release wide.
 

@@ -1,6 +1,6 @@
 module "ecs_cluster" {
   source  = "terraform-aws-modules/ecs/aws//modules/cluster"
-  version = "7.6.1"
+  version = "7.7.0"
 
   name = "${var.name_prefix}-${var.environment}"
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Docs: docs/scripts/local-env.md
 # Local environment helpers behind the Makefile's database and local-* targets.
 #
 # Every checkout shares one Postgres container (zt-decoder-ring-db on localhost:5439). Each

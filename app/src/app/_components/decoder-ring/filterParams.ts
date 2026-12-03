@@ -3,7 +3,7 @@ import { createLoader, createParser, createSerializer } from "nuqs/server";
 import { FILTER_PARSERS } from "./queryParsers";
 
 // Building and reading a control's address from the filters. The parsers themselves
-// live in queryParsers.ts, the URL contract shared with the export route and Standard;
+// live in queryParsers.ts, the URL contract shared with the export route;
 // this file holds what only the control route needs. `nuqs/server` is the entry
 // that is safe in server code, the proxy and the client alike.
 

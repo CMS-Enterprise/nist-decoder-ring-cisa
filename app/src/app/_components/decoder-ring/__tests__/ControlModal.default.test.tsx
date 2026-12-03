@@ -243,6 +243,30 @@ describe("ControlModal — fully loaded base control (ZT-mapped)", () => {
     ).toBeInTheDocument();
   });
 
+  it("steps its headings one level at a time", () => {
+    mockUseQuery = vi.fn().mockReturnValue({
+      data: makeQueryResponse(),
+      isLoading: false,
+    });
+    render(
+      <ControlModal
+        control={makeControl()}
+        nistVersion="NIST SP 800-53 Rev 5"
+        onClose={vi.fn()}
+      />,
+    );
+    const levels = screen
+      .getAllByRole("heading")
+      .map((h) => Number(h.tagName.slice(1)));
+    expect(levels[0]).toBe(2);
+    levels.slice(1).forEach((level, i) => {
+      expect(level).toBeLessThanOrEqual(levels[i]! + 1);
+    });
+    expect(
+      screen.getByRole("heading", { level: 3, name: makeControl().name }),
+    ).toBeInTheDocument();
+  });
+
   it("renders the part prose from the loaded detail", () => {
     const part = makePart({ prose: "Manage accounts per policy." });
     mockUseQuery = vi.fn().mockReturnValue({

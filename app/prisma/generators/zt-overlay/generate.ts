@@ -19,7 +19,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { formatExpectations } from "../catalog/expectations.js";
+import { formatExpectations } from "../nist-catalog/expectations.js";
 import { REPORTS_DIR, SEED_DIR } from "./lib/paths.js";
 import { runGenerator } from "./lib/run.js";
 

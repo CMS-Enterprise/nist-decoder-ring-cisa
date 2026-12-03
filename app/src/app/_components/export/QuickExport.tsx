@@ -14,9 +14,8 @@ const serialize = createSerializer({
   format: parseAsStringEnum([...EXPORT_FORMATS]).withDefault("xlsx"),
 });
 
-// flex! and my-0!: the design system's unlayered label and link rules beat Tailwind's layers.
 const ITEM =
-  "flex! w-full items-center gap-2 rounded px-3 py-2 text-left text-sm font-medium text-ink! no-underline! hover:bg-surface-canvas focus-visible:bg-accent-subtle aria-disabled:cursor-not-allowed aria-disabled:text-ink-muted!";
+  "flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm font-medium text-ink no-underline hover:bg-surface-canvas focus-visible:bg-accent-subtle aria-disabled:cursor-not-allowed aria-disabled:text-ink-muted";
 
 /**
  * The control modal's export: one control, every dataset and field, in either format,
@@ -65,7 +64,7 @@ export default function QuickExport({
         </summary>
         <div className="border-border bg-surface absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border p-2 shadow-lg">
           {hasEnhancements && (
-            <label className="border-border text-ink my-0! flex! cursor-pointer items-center gap-2 border-b px-3 pt-1 pb-2 text-sm">
+            <label className="border-border text-ink my-0 flex cursor-pointer items-center gap-2 border-b px-3 pt-1 pb-2 text-sm">
               <input
                 type="checkbox"
                 checked={withEnhancements}
@@ -110,7 +109,7 @@ export default function QuickExport({
       {message && (
         <p
           aria-hidden
-          className={`order-last my-0! basis-full text-right text-xs ${message.tone}`}
+          className={`order-last my-0 basis-full text-right text-xs ${message.tone}`}
         >
           {message.text}
         </p>

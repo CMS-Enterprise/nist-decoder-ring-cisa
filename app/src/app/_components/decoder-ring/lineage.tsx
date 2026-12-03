@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { History } from "lucide-react";
 import { controlNumberToOscalId } from "~/lib/control-id";
+import { InfoToggle } from "./info-toggle";
 import {
   controlOrPart,
   KIND_PHRASE,
@@ -101,14 +102,25 @@ export function LineageChip({
   }
   const added = lineage?.addedIn;
   if (!added) return null;
-  return (
-    <span
-      title={
-        added.sinceRelease ? `Not in release ${added.sinceRelease}` : undefined
-      }
-      className="border-success bg-success-subtle text-success rounded-full border px-2 py-0.5 text-xs font-semibold"
-    >
+  const chip = (
+    <span className="border-success bg-success-subtle text-success rounded-full border px-2 py-0.5 text-xs font-semibold">
       New in {added.release}
+    </span>
+  );
+  if (!added.sinceRelease) return chip;
+  // The definition, as the designations give theirs: hidden text, and an "i" for everyone.
+  const definition = `Not in release ${added.sinceRelease}`;
+  return (
+    <span className="flex items-center gap-1.5 self-center">
+      {chip}
+      <span className="sr-only">, {definition}</span>
+      <InfoToggle
+        info={{
+          toggleLabel: `About New in ${added.release}`,
+          title: `Added in release ${added.release}`,
+          paragraphs: [`${definition}.`],
+        }}
+      />
     </span>
   );
 }

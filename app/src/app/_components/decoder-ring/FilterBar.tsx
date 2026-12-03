@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useId, useRef } from "react";
 
 import {
   useDecoderQuery,
@@ -19,14 +19,14 @@ import {
 } from "./facetLabels";
 import { useDismissibleDetails } from "./useDismissibleDetails";
 import { product } from "~/config/product";
-import { STANDARD_SLOTS } from "~/config/product-slots";
+import { productSlots } from "~/config/product-slots";
 import { RAW_BASELINE_LABEL } from "./statement";
 
 const BASELINE_LABELS: Record<string, string> = {
   ...Object.fromEntries(
     product.catalogBaselines.map((b) => [
       baselineKey(b),
-      (STANDARD_SLOTS.baselineLabel ?? RAW_BASELINE_LABEL)(b),
+      (productSlots.baselineLabel ?? RAW_BASELINE_LABEL)(b),
     ]),
   ),
   [NO_BASELINE]: product.baselineFacetNone,
@@ -53,6 +53,7 @@ export default function FilterBar({
 }: FilterBarProps) {
   const { query, setQuery, toggleFacet, isActive } = useDecoderQuery();
   const barRef = useRef<HTMLDivElement>(null);
+  const hintId = useId();
 
   // Escape or a click outside the bar closes any open facet dropdown.
   useDismissibleDetails(barRef);
@@ -71,7 +72,7 @@ export default function FilterBar({
     values: readonly string[];
     labels: Record<string, string>;
     width: string;
-    /** The button's tooltip, where how an option matches is not obvious from its name. */
+    /** Shown atop the open panel, where how an option matches is not obvious from its name. */
     hint?: string;
   }[] = [
     {
@@ -101,8 +102,8 @@ export default function FilterBar({
       label: product.baselineFacetLabel,
       values: BASELINE_VALUES,
       labels: BASELINE_LABELS,
-      hint: product.baselineFacetHint,
       width: "w-36",
+      hint: product.baselineFacetHint,
     },
     {
       key: "status",
@@ -149,7 +150,9 @@ export default function FilterBar({
               className={`group relative shrink-0 ${facet.width}`}
             >
               <summary
-                title={facet.hint}
+                aria-describedby={
+                  facet.hint ? `${hintId}-${facet.key}` : undefined
+                }
                 className="border-border-strong bg-surface text-ink hover:bg-surface-muted flex w-full cursor-pointer list-none items-center justify-between gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium"
               >
                 <span className="flex items-center gap-1.5">
@@ -165,18 +168,23 @@ export default function FilterBar({
                 </span>
               </summary>
               <div className="border-border bg-surface absolute inset-x-0 z-20 mt-1 max-h-72 overflow-auto rounded-lg border p-1 shadow-lg">
+                {facet.hint && (
+                  <p
+                    id={`${hintId}-${facet.key}`}
+                    className="text-ink-muted px-2 py-1.5 text-xs leading-4"
+                  >
+                    {facet.hint}
+                  </p>
+                )}
                 {facet.values.length === 0 ? (
                   <p className="text-ink-muted px-2 py-1.5 text-xs italic">
                     No options
                   </p>
                 ) : (
                   facet.values.map((value) => (
-                    // flex! and my-0!: a design-system stylesheet loaded outside
-                    // Tailwind's layers sets label { display: block; margin-block: 1.5em 0 },
-                    // and unlayered rules beat layered utilities unless they are important.
                     <label
                       key={value}
-                      className="text-ink hover:bg-surface-canvas my-0! flex! cursor-pointer items-start gap-2 rounded px-2 py-1 text-xs leading-4"
+                      className="text-ink hover:bg-surface-canvas my-0 flex cursor-pointer items-start gap-2 rounded px-2 py-1 text-xs leading-4"
                     >
                       <input
                         type="checkbox"

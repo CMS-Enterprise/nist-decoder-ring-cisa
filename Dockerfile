@@ -8,7 +8,7 @@
 # - SLSA Level 3 provenance
 # - Apache 2.0 license (free for open source)
 # Reference: https://docs.docker.com/dhi/migration/examples/node/
-FROM dhi.io/node:24-alpine3.22-dev@sha256:6281bb928b67a9d84f867250be139402b5ac9c095bec10c36d454750fcd21133 AS base
+FROM dhi.io/node:24-alpine3.22-dev@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a AS base
 
 # Install libc6-compat for Prisma's Rust query engine binaries.
 # schema.prisma pins explicit linux-musl-openssl-3.0.x and
@@ -135,7 +135,7 @@ CMD ["yarn", "dev"]
 # Runner stage - production runtime
 # ============================================
 # Using minimal DHI runtime image (no dev tools, NO SHELL for security)
-FROM dhi.io/node:24-alpine3.22@sha256:4a3382a61de77786be9d6a20a2416327d1fe326d6e5084daa225186441574083 AS runner
+FROM dhi.io/node:24-alpine3.22@sha256:43062ab11a8f3ab335f6de62a24dd94e313a94ee9585a537607b2a420bbe7da3 AS runner
 
 # Note: Cannot RUN commands here - no shell in hardened image!
 # DHI minimal image includes necessary runtime libraries for Node.js and Prisma.

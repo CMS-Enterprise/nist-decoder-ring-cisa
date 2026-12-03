@@ -1,10 +1,12 @@
 # ECS Migration & Seed Runbook
 
-How to run Prisma migrations and the dev data seed against the running dev RDS instance via one-off ECS Fargate tasks. This is the **third** of three runbooks:
+How to run Prisma migrations and the data seed against an environment's RDS instance via one-off ECS Fargate tasks. This is the **third** of three runbooks:
 
 1. [`build-and-push-image.md`](./build-and-push-image.md) — build and push the image to ECR.
 2. [`deploy-to-ecs.md`](./deploy-to-ecs.md) — pin tfvars to the new tag, `terraform apply`, verify the service rolls.
 3. **This runbook** — invoke the one-off migration / seed tasks against the running cluster.
+
+Names follow the stacks' `name_prefix` and environment. The cluster is `<name_prefix>-<env>` (`ztdr-dev` with the defaults), and the migrate and seed task families and the app service add `-migrate`, `-seed` and `-app` to it. The `make` targets build the names from `NAME_PREFIX` and `ENV`; pass `NAME_PREFIX=<prefix>` when yours is not `ztdr`. The by-hand commands build them from `$CLUSTER`, which the preflight exports.
 
 ## When to use this runbook
 
@@ -19,14 +21,14 @@ If you're rotating `AUTH_SECRET` or rolling a new image that changes neither the
 ## Prerequisites
 
 - Image pushed to ECR per [`build-and-push-image.md`](./build-and-push-image.md).
-- The environment stack applied, including the latest revisions of the `ztdr-dev-migrate` and `ztdr-dev-seed` task definitions: for a first deployment, steps 1 to 3 of "Launching it" in [`aws-deployment.md`](../architecture/aws-deployment.md), which create the task definitions before the service exists; for a release, [`deploy-to-ecs.md`](./deploy-to-ecs.md).
+- The environment stack applied, including the latest revisions of the migrate and seed task definitions: for a first deployment, steps 1 to 3 of "Launching it" in [`aws-deployment.md`](../architecture/aws-deployment.md), which create the task definitions before the service exists; for a release, [`deploy-to-ecs.md`](./deploy-to-ecs.md).
 - Preflight exports from Runbook 2 step 1 (`CLUSTER`, `LOG_GROUP`, `PRIVATE_SUBNETS`, `ECS_SG`, `AWS_REGION`).
 
 If you're picking this up in a fresh shell, re-run the preflight block from [`deploy-to-ecs.md`](./deploy-to-ecs.md#1-preflight-exports) before the steps below.
 
 ## 1. Run Prisma migrations
 
-The `ztdr-dev-migrate` task definition shares the app's image but overrides the container `command` to `["node", "node_modules/.bin/prisma", "migrate", "deploy"]`. The container's entrypoint composes `DATABASE_URL` from the RDS-managed master user secret first, then execs the override command.
+The migrate task definition shares the app's image but overrides the container `command` to `["node", "node_modules/.bin/prisma", "migrate", "deploy"]`. The container's entrypoint composes `DATABASE_URL` from the RDS-managed master user secret first, then execs the override command.
 
 **With make:**
 
@@ -34,14 +36,14 @@ The `ztdr-dev-migrate` task definition shares the app's image but overrides the 
 AWS_PROFILE=<env-profile> make ecs-run-migrate ENV=dev
 ```
 
-It reads the private subnets and the ECS security group from the environment's Terraform output, starts the `ztdr-dev-migrate` task, waits for it to stop, prints its exit code and its log stream, and fails unless the task exited 0. The expected log is below.
+It reads the private subnets and the ECS security group from the environment's Terraform output, starts the migrate task, waits for it to stop, prints its exit code and its log stream, and fails unless the task exited 0. While it waits it prints a line, with the time taken so far, each time the task's status changes (for example PROVISIONING, PENDING, RUNNING, DEPROVISIONING, STOPPED); `VERBOSE=1` prints every 10-second check. It warns about 2 minutes and again about 1 minute before its limit. If ECS places no task, the target prints ECS's failures and fails at once. A task that has not stopped after about 15 minutes is left running, since a migration stopped partway blocks the next one until it is resolved by hand: the target says so, prints the commands to check on the task and to stop it, and fails. Do not start another while it runs. The expected log is below.
 
 **By hand**, when the target fails or you need one step at a time:
 
 **Start the task:**
 
 ```bash
-TASK_ARN=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "ztdr-dev-migrate" --launch-type FARGATE --network-configuration "awsvpcConfiguration={subnets=[$PRIVATE_SUBNETS],securityGroups=[$ECS_SG],assignPublicIp=DISABLED}" --region "$AWS_REGION" --query 'tasks[0].taskArn' --output text); echo "$TASK_ARN"
+TASK_ARN=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$CLUSTER-migrate" --launch-type FARGATE --network-configuration "awsvpcConfiguration={subnets=[$PRIVATE_SUBNETS],securityGroups=[$ECS_SG],assignPublicIp=DISABLED}" --region "$AWS_REGION" --query 'tasks[0].taskArn' --output text); echo "$TASK_ARN"
 ```
 
 Save the printed ARN. Wait ~45–60 seconds for the task to provision, run, and stop.
@@ -49,7 +51,7 @@ Save the printed ARN. Wait ~45–60 seconds for the task to provision, run, and 
 **Check status:**
 
 ```bash
-aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" --region "$AWS_REGION" --query 'tasks[0].{Status:lastStatus,ExitCode:containers[0].exitCode,StopCode:stopCode,Reason:stoppedReason}' --output json
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" --region "$AWS_REGION" --query 'tasks[0].{Status:lastStatus,ExitCode:containers[?name==`migrate`] | [0].exitCode,StopCode:stopCode,Reason:stoppedReason,Containers:containers[].{name:name,exitCode:exitCode,reason:reason}}' --output json
 ```
 
 Possible outcomes:
@@ -65,7 +67,7 @@ TID=$(echo "$TASK_ARN" | awk -F/ '{print $NF}'); aws logs get-log-events --log-g
 
 Expected on success:
 ```
-[entrypoint] DATABASE_URL composed for ztdr-dev.<...>.rds.amazonaws.com:5432/zt_decoder_ring (user=ztdecoder)
+[entrypoint] DATABASE_URL composed for <name_prefix>-<env>.<...>.rds.amazonaws.com:5432/zt_decoder_ring (user=ztdecoder)
 Prisma schema loaded from prisma/schema.prisma
 N migrations found in prisma/migrations
 The following migration(s) have been applied:
@@ -77,18 +79,18 @@ With nothing new to apply, the last line is `No pending migrations to apply.`
 
 ## 2. Seed the database
 
-The `ztdr-dev-seed` task definition runs `app/prisma/seed-ecs.ts` via the `tsx` loader. The seed reads the numbered SQL files from `app/prisma/seed-sql/<catalog>/` (`00` through `20` for `nist-800-53`, 21 files) in order and runs each through the `pg` driver as a single multi-statement query. The catalog is declared by `SEED_CATALOG` or `--catalog`, never inferred.
+The seed task definition runs `app/prisma/seed-ecs.ts` via the `tsx` loader. The seed reads the numbered SQL files from `app/prisma/seed-sql/<catalog>/` (`00` through `20` for `nist-800-53`, 21 files) in order and runs each through the `pg` driver as a single multi-statement query. The catalog is declared by `SEED_CATALOG` or `--catalog`, never inferred.
 
-**With make:** `AWS_PROFILE=<env-profile> make ecs-run-seed ENV=dev` runs the `ztdr-dev-seed` task the same way.
+**With make:** `AWS_PROFILE=<env-profile> make ecs-run-seed ENV=dev` runs the seed task the same way.
 
 **By hand**, the same pattern as step 1 — start, wait, check, pull logs:
 
 ```bash
-TASK_ARN=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "ztdr-dev-seed" --launch-type FARGATE --network-configuration "awsvpcConfiguration={subnets=[$PRIVATE_SUBNETS],securityGroups=[$ECS_SG],assignPublicIp=DISABLED}" --region "$AWS_REGION" --query 'tasks[0].taskArn' --output text); echo "$TASK_ARN"
+TASK_ARN=$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$CLUSTER-seed" --launch-type FARGATE --network-configuration "awsvpcConfiguration={subnets=[$PRIVATE_SUBNETS],securityGroups=[$ECS_SG],assignPublicIp=DISABLED}" --region "$AWS_REGION" --query 'tasks[0].taskArn' --output text); echo "$TASK_ARN"
 ```
 
 ```bash
-aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" --region "$AWS_REGION" --query 'tasks[0].{Status:lastStatus,ExitCode:containers[0].exitCode,Reason:stoppedReason}' --output json
+aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" --region "$AWS_REGION" --query 'tasks[0].{Status:lastStatus,ExitCode:containers[?name==`seed`] | [0].exitCode,Reason:stoppedReason,Containers:containers[].{name:name,exitCode:exitCode,reason:reason}}' --output json
 ```
 
 ```bash
@@ -120,7 +122,7 @@ The home page should show 20 control families with non-zero counts. If you get a
 
 ## Logs deep-dive (when something fails)
 
-`make ecs-run-migrate` and `make ecs-run-seed` already print the log of the task they start. To confirm whether a task ran at all, `AWS_PROFILE=<env-profile> make ecs-tasks-list ENV=dev FAMILY=ztdr-dev-migrate` lists the five most recent stopped tasks of a family.
+`make ecs-run-migrate` and `make ecs-run-seed` already print the log of the task they start. To confirm whether a task ran at all, `AWS_PROFILE=<env-profile> make ecs-tasks-list ENV=dev FAMILY=<name_prefix>-dev-migrate` lists the five most recent stopped tasks of a family.
 
 By hand, single-line commands for hunting through CloudWatch — no backslash continuations.
 
@@ -133,10 +135,10 @@ aws logs describe-log-streams --log-group-name "$LOG_GROUP" --log-stream-name-pr
 **Pull the most recent migrate task's full log:**
 
 ```bash
-TID=$(aws ecs list-tasks --cluster "$CLUSTER" --desired-status STOPPED --family ztdr-dev-migrate --region "$AWS_REGION" --max-items 1 --query 'taskArns[0]' --output text | awk -F/ '{print $NF}'); aws logs get-log-events --log-group-name "$LOG_GROUP" --log-stream-name "task/migrate/$TID" --region "$AWS_REGION" --start-from-head --query 'events[].message' --output text
+TID=$(aws ecs list-tasks --cluster "$CLUSTER" --desired-status STOPPED --family "$CLUSTER-migrate" --region "$AWS_REGION" --max-items 1 --query 'taskArns[0]' --output text | awk -F/ '{print $NF}'); aws logs get-log-events --log-group-name "$LOG_GROUP" --log-stream-name "task/migrate/$TID" --region "$AWS_REGION" --start-from-head --query 'events[].message' --output text
 ```
 
-(Swap `--family ztdr-dev-migrate` → `ztdr-dev-seed` for seed tasks, or `ztdr-dev-app` for the app service.)
+(For a seed task, change `migrate` to `seed` in both the family and the stream name. For the app service, use the family `"$CLUSTER-app"` and the stream `app/app/$TID`.)
 
 **Search across all streams for a specific error pattern over the last 24h:**
 
@@ -162,7 +164,7 @@ aws ecs list-tasks --cluster "$CLUSTER" --desired-status STOPPED --region "$AWS_
 
 - **Migration task exits 1 with `prisma:warn Prisma failed to detect the libssl/openssl version`** as the only output — this warning is harmless and migrations should still proceed. If they don't, see [`prisma-client-troubleshooting.md`](./prisma-client-troubleshooting.md).
 
-- **Migration task exits 0 but app still returns 503 at `/api/health`** — service hasn't finished rolling onto the new task def revision. Wait for `aws ecs wait services-stable` (Runbook 2 step 5) or force a new deployment with `AWS_PROFILE=<env-profile> make ecs-redeploy ENV=dev`, which waits for the service to stabilise (by hand: `aws ecs update-service --cluster "$CLUSTER" --service ztdr-dev-app --force-new-deployment --region "$AWS_REGION"`).
+- **Migration task exits 0 but app still returns 503 at `/api/health`** — service hasn't finished rolling onto the new task def revision. Wait for `aws ecs wait services-stable` (Runbook 2 step 5) or force a new deployment with `AWS_PROFILE=<env-profile> make ecs-redeploy ENV=dev`, which waits for the service to stabilise, printing the new deployment's running, desired and pending counts and its rollout state, and each old deployment's running count while it drains. A single deployment still reporting `IN_PROGRESS` has not settled yet. It warns about 2 minutes and 1 minute before its limit, fails if the rollout has not settled after about 10 minutes, naming what had not finished, and fails at once if ECS marks any deployment in the rollout FAILED, which with the circuit breaker's rollback on means ECS is returning the service to the previous deployment (by hand: `aws ecs update-service --cluster "$CLUSTER" --service "$CLUSTER-app" --force-new-deployment --region "$AWS_REGION"`).
 
 - **Seed task exits 1 with a `[seed-ecs] Partial seed` line** — a SQL file errored. The line names the file that failed and the ones that did not run, and the `[seed-ecs] Failed:` line after it carries the error. Common causes: schema drift between migrations and seed SQL (run migrations first), bad data in `09-zt-mappings.sql` from a regenerated CSV. Re-run the seed pipeline (`make zt-overlay` for the Zero Trust files) and rebuild the image.
 
@@ -195,7 +197,7 @@ AWS_PROFILE=<prod-deploy-profile> make ecs-run-migrate ENV=prod
 AWS_PROFILE=<prod-deploy-profile> make ecs-run-seed    ENV=prod
 ```
 
-The recipe internally `cd`s into `infra/environments/prod`, pulls `private_subnet_ids` and `ecs_security_group_id` from the prod state, and targets task families `ztdr-prod-migrate` / `ztdr-prod-seed` against cluster `ztdr-prod` with log group `/ecs/ztdr-prod`. The prod profile has no default region, so the underlying CLI calls pass `--region us-east-1` explicitly.
+The recipe `cd`s into `infra/environments/prod`, pulls `private_subnet_ids` and `ecs_security_group_id` from the prod state, and targets task families `<name_prefix>-prod-migrate` and `<name_prefix>-prod-seed` on cluster `<name_prefix>-prod`, with log group `/ecs/<name_prefix>-prod`. Its CLI calls pass `--region` explicitly (`AWS_REGION`, `us-east-1` by default), so they do not depend on the profile's default region.
 
 To save cost while an environment is idle, scale its service to zero and back with `make ecs-scale ENV=<env> COUNT=0` (then `COUNT=1`; the service defaults to the app service). Nothing does this by default: a deployment serves traffic until it is scaled down.
 

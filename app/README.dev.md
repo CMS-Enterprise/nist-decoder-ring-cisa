@@ -86,7 +86,7 @@ make local-stop         # Stop this repo's dev servers and app containers
 
 `local-status` and `local-stop` need git 2.31 or later, `ps`, and `lsof` or `ss` to list the listeners. Both are used where both exist; on Ubuntu under WSL2, `lsof` has been seen to miss the Next.js dev server's listener while `ss` lists it.
 
-**One container, a database per checkout.** Every worktree uses the same Postgres container (`zt-decoder-ring-db`, `localhost:5439`) and the same data volume, whichever worktree started it. Each checkout keeps its own database in it: this one's is `zt_decoder_ring_standard` (`DEV_DB_NAME` in the Makefile, with the same default in `docker-compose.yml` and `.env.example`). `make db-up` creates it when another checkout started the container, and `make dev`, `dev-debug`, `db-migrate`, `db-push`, `db-studio`, `db-seed` and `db-ready` refuse a `DATABASE_URL` that points at the shared container but names a different database.
+**One container, a database per checkout.** Every worktree uses the same Postgres container (`zt-decoder-ring-db`, `localhost:5439`) and the same data volume, whichever worktree started it. Each checkout keeps its own database in it: this one's is `zt_decoder_ring_nist` (`DEV_DB_NAME` in the Makefile, with the same default in `docker-compose.yml` and `.env.example`). `make db-up` creates it when another checkout started the container, and `make dev`, `dev-debug`, `db-migrate`, `db-push`, `db-studio`, `db-seed` and `db-ready` refuse a `DATABASE_URL` that points at the shared container but names a different database.
 
 **Note on Seeding:**
 
@@ -141,7 +141,7 @@ cp .env.example .env
 
 ```env
 # Database (already configured for Docker - port 5439)
-DATABASE_URL="postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_standard"
+DATABASE_URL="postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_nist"
 ```
 
 ### Full Setup (When Testing Sign-in)
@@ -157,14 +157,14 @@ No sign-in provider is configured. The NextAuth wiring is in place so an OIDC pr
 
 ```env
 # Database
-DATABASE_URL="postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_standard"
+DATABASE_URL="postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/zt_decoder_ring_nist"
 
 # Auth: none needed while sign-in is off (the default)
 AUTH_SECRET="your-generated-secret-here"
 AUTH_URL="http://localhost:3000"
 ```
 
-**Note:** The app is anonymous unless an OIDC issuer is configured, and runs with no auth settings at all. `AUTH_SECRET` and `AUTH_URL` matter only once sign-in is turned on; see `docs/runbooks/auth-setup.md`.
+**Note:** The app is anonymous unless an OIDC issuer is configured, and runs with no auth settings at all. `AUTH_SECRET` matters only once sign-in is turned on; see `docs/runbooks/auth-setup.md`. `AUTH_URL` is also the address the export files link back to: without it they carry no links, and a deployment left on the value above gives every file links to localhost.
 
 ## Useful Commands
 
@@ -257,7 +257,7 @@ A release lands as a reviewed pull request, like any other change. Where the def
 
 1. Branch from the default branch.
 2. Run `make scan-base`. A fixed HIGH or CRITICAL CVE in a pinned base fails here in seconds; in the runner's base it would also fail the release image's scan later, after a full build. If it fails, run `make refresh-image-digests` and commit the new pins with the release, or record a finding assessed as not reachable in `security/vex.openvex.json` (see `docs/testing.md`).
-3. Set the version in `app/package.json` and in both environments' `container_image_tag`. `make set-version VERSION=<x.y.z> ENV=<env>` does both for one environment, and `make release-image` runs it when it builds the image.
+3. Set the version in `app/package.json` and in both environments' `container_image_tag`. `make set-version VERSION=<x.y.z> ENV=<env>` does both for one environment, and `make release-image` runs it when it builds the image. Where the repository has a `code.json` at its root, `make set-version` also sets its version and its `lastModified` and `metadataLastUpdated` dates, and `make check-version`, which `make tag-release` runs, fails when that version differs from `app/package.json`'s.
 4. Add the release's entry to `CHANGELOG.md`, each line linked to its pull request. `yarn release:dry-run` drafts one from the conventional commits, as a starting point.
 5. Open the pull request, listing the pull requests the release carries.
 6. Once it merges, tag its merge commit `v<x.y.z>`.
@@ -268,17 +268,14 @@ The version lives in `app/package.json` and the image tags. The sections below d
 
 **Conventional commits determine version bump:**
 
-- `fix:` commits → **patch** bump (0.1.0 → 0.1.1)
-- `feat:` commits → **minor** bump (0.1.0 → 0.2.0)
-- `BREAKING CHANGE:` → **major** bump (0.1.0 → 1.0.0)
+- While the version is below 1.0.0, `fix:` and `feat:` commits → **patch** bump (0.1.0 → 0.1.1)
+- While the version is below 1.0.0, `BREAKING CHANGE:` → **minor** bump (0.1.0 → 0.2.0)
 
 **Version Strategy (Pre-1.0):**
 
-- **Keep all versions < 1.0.0** during MVP development
-- Current phase: `0.x.x` for all releases
-- **First production release = 1.0.0**
-- Do NOT use `yarn release:major` until production launch
-- Use `yarn release` (auto) or `yarn release:minor` for MVP features
+- **Every release stays below 1.0.0** (`0.x.y`) until the project decides on a 1.0
+- Do NOT use `yarn release:major` until then
+- Use `yarn release` (auto) or `yarn release:minor` for features
 
 **What happens automatically:**
 
@@ -308,6 +305,10 @@ yarn release:dry-run    # Shows what would happen without committing
 ```bash
 yarn release --first-release    # Creates v0.1.0 without bumping
 ```
+
+## Upgrading Yarn
+
+`cd app && yarn set version <version> --yarn-path` replaces the release committed under `app/.yarn/releases` and updates `yarnPath` in `.yarnrc.yml` and `packageManager` in `package.json`. It rewrites `.yarnrc.yml` without its comments and drops the hash from `packageManager`, so restore the comments, and add the hash back as `+sha512.` followed by the release file's SHA-512 in hex (`shasum -a 512`). `make preflight` shows the version in use.
 
 ## Architecture
 
