@@ -334,6 +334,24 @@ const SUCCESSION_KINDS = new Set(["INCORPORATED_INTO", "MOVED_TO"]);
 /** A family code, such as SR: a successor the catalog names as a whole family. */
 const FAMILY_CODE = /^[A-Z]{2}$/;
 
+/** A withdrawn control's successor, as the modal and /changes both describe it. */
+function toSuccessor(l: {
+  kind: string;
+  relatedControlNumber: string | null;
+  relatedPartOscalId: string | null;
+}) {
+  return {
+    controlNumber: l.relatedControlNumber!,
+    kind:
+      l.kind === "MOVED_TO"
+        ? ("moved-to" as const)
+        : ("incorporated-into" as const),
+    family: FAMILY_CODE.test(l.relatedControlNumber!),
+    // The item of the successor's statement the catalog names, e.g. "ac-2_smt.k".
+    part: l.relatedPartOscalId,
+  };
+}
+
 function mapLineage(ctrl: ControlRow) {
   const own = ctrl.lineage ?? [];
   const added = own.find((l) => l.kind === "ADDED");
@@ -341,14 +359,7 @@ function mapLineage(ctrl: ControlRow) {
     successors: own
       .filter((l) => SUCCESSION_KINDS.has(l.kind) && l.relatedControlNumber)
       .map((l) => ({
-        controlNumber: l.relatedControlNumber!,
-        kind:
-          l.kind === "MOVED_TO"
-            ? ("moved-to" as const)
-            : ("incorporated-into" as const),
-        family: FAMILY_CODE.test(l.relatedControlNumber!),
-        // The item of the successor's statement the catalog names, e.g. "ac-2_smt.k".
-        part: l.relatedPartOscalId,
+        ...toSuccessor(l),
         // The successor's Zero Trust pillars; null when it carries no mapping.
         ztPillars: l.relatedControl?.ztMapping?.pillars ?? null,
       })),
@@ -951,7 +962,66 @@ export const decoderRouter = createTRPCRouter({
       // The catalog states its own label; this was the last server-side place a product
       // name was composed from a template.
       version: activeVersion.displayLabel,
+      // The same version the export's About sheet records.
+      catalogVersion: activeVersion.version,
+      releaseDate: activeVersion.releaseDate,
       families,
+    };
+  }),
+
+  /**
+   * What the active release added and dropped against the release before it, and every
+   * control the catalog records as withdrawn, with where its content went.
+   */
+  getReleaseChanges: publicProcedure.query(async ({ ctx }) => {
+    const activeVersion = await resolveActiveCatalog(ctx.db);
+    const [delta, withdrawn] = await Promise.all([
+      ctx.db.controlLineage.findMany({
+        where: {
+          nistVersionId: activeVersion.id,
+          kind: { in: ["ADDED", "DROPPED"] },
+        },
+        select: { controlNumber: true, kind: true, sinceRelease: true },
+        orderBy: { controlNumber: "asc" },
+      }),
+      ctx.db.nistControl.findMany({
+        where: { nistVersionId: activeVersion.id, status: "WITHDRAWN" },
+        select: {
+          controlNumber: true,
+          lineage: {
+            where: { kind: { in: ["INCORPORATED_INTO", "MOVED_TO"] } },
+            select: {
+              kind: true,
+              relatedControlNumber: true,
+              relatedPartOscalId: true,
+            },
+            orderBy: { relatedControlNumber: "asc" },
+          },
+        },
+        orderBy: { sortId: "asc" },
+      }),
+    ]);
+
+    // One comparison per release today; keep a second from merging under this heading.
+    const previousRelease =
+      delta.find((l) => l.sinceRelease)?.sinceRelease ?? null;
+    const numbers = (kind: "ADDED" | "DROPPED") =>
+      delta
+        .filter((l) => l.kind === kind && l.sinceRelease === previousRelease)
+        .map((l) => l.controlNumber);
+    return {
+      catalog: activeVersion.displayLabel,
+      catalogVersion: activeVersion.version,
+      releaseDate: activeVersion.releaseDate,
+      previousRelease,
+      added: numbers("ADDED"),
+      dropped: numbers("DROPPED"),
+      withdrawn: withdrawn.map((c) => ({
+        controlNumber: c.controlNumber,
+        successors: c.lineage
+          .filter((l) => l.relatedControlNumber)
+          .map(toSuccessor),
+      })),
     };
   }),
 
@@ -1105,7 +1175,7 @@ export const decoderRouter = createTRPCRouter({
         // Withdrawn enhancements included: the modal shows them as marked tabs that
         // lead to their successors.
         orderBy: { sortId: "asc" },
-      })) as unknown as ControlRow[];
+      })) as unknown as Array<ControlRow & { id: string }>;
 
       // Provenance of the reference links: each seed file that feeds a pane records
       // its link check as a DataSource row typed for that pane. A pane fed by several
@@ -1125,9 +1195,15 @@ export const decoderRouter = createTRPCRouter({
           where: { nistVersionId: activeVersion.id },
           select: { id: true },
         })) !== null;
-      const detail = (row: ControlRow) => {
+      // The row id goes only to the detail, for a reader's report: the team finds the
+      // row by it. It is not part of the export record.
+      const detail = (row: ControlRow & { id: string }) => {
         const mapped = mapControl(row, guidanceMap);
-        return { ...mapped, lineage: lineageRecorded ? mapped.lineage : null };
+        return {
+          ...mapped,
+          rowId: row.id,
+          lineage: lineageRecorded ? mapped.lineage : null,
+        };
       };
 
       return {

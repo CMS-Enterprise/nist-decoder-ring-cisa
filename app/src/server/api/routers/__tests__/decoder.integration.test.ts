@@ -112,6 +112,7 @@ const DETAIL_KEYS = [
   "parts",
   "referenceProvenance",
   "reviewFrequency",
+  "rowId",
   "status",
   "ztLinks",
   "ztMapping",
@@ -386,6 +387,19 @@ describe("getBridgeData against the seeded catalog", () => {
 });
 
 describe("getControlById against the seeded catalog", () => {
+  it("gives each control's database row id, base and enhancement alike", async () => {
+    // A reader's report carries it, so the team can find the row the report is about.
+    const ctrl = await caller.decoder.getControlById({ controlId: "AC-02" });
+    const row = await db.nistControl.findUniqueOrThrow({
+      where: { id: ctrl.rowId },
+      select: { controlNumber: true },
+    });
+    expect(row.controlNumber).toBe("AC-02");
+    expect(ctrl.rowId).toMatch(/^ctrl_ac-02_r\d+$/);
+    const enhancement = ctrl.enhancements.find((e) => e.id === "AC-02(01)")!;
+    expect(enhancement.rowId).toMatch(/^ctrl_ac-02_01__r\d+$/);
+  });
+
   it("returns AC-02 with the exact key set at every level", async () => {
     const ctrl = await caller.decoder.getControlById({ controlId: "AC-02" });
     expect(keysOf(ctrl)).toEqual(DETAIL_KEYS);
@@ -641,7 +655,8 @@ describe("getControlById against the seeded catalog", () => {
     // The Zero Trust pane's links come from the sources table authored per
     // control (14-zt-reference-links.sql): AC-02 cites the maturity model's page
     // for each of its functions, its representative pillar first, then M-22-09 at
-    // that pillar's section and at the task-matrix page that names it, in the
+    // that pillar's section and at the task-matrix page that names it, then
+    // NIST SP 1800-35's control mapping, cited as the whole spreadsheet, in the
     // authored order, each described from its URL and carrying the
     // citation. The retrieval that verified them is reported once.
     expect(ctrl.ztLinks.map((l) => l.label)).toEqual([
@@ -651,6 +666,7 @@ describe("getControlById against the seeded catalog", () => {
       "Zero Trust Maturity Model v2, Data (p. 27)",
       "OMB M-22-09, Identity",
       "OMB M-22-09, Appendix B task matrix (p. 28)",
+      "NIST SP 1800-35 Volume E, SP 800-53 control mapping (Excel workbook)",
     ]);
     for (const l of ctrl.ztLinks) expect(keysOf(l)).toEqual(ZT_LINK_KEYS);
     expect(ctrl.ztLinks[0]).toMatchObject({
@@ -668,6 +684,13 @@ describe("getControlById against the seeded catalog", () => {
       domain: "FEDERAL",
       descriptor: "PDF · whitehouse.gov",
       url: "https://www.whitehouse.gov/wp-content/uploads/2022/01/M-22-09.pdf#page=28",
+    });
+    // A spreadsheet is not a PDF, so the line under its title names only the
+    // host; the title itself says a click downloads a workbook.
+    expect(ctrl.ztLinks[6]).toMatchObject({
+      domain: "NIST",
+      descriptor: "pages.nist.gov",
+      url: "https://pages.nist.gov/zero-trust-architecture/_downloads/eba81c1a0ca458474b0e9bbdfc888eb5/SP800-53Mapping.xlsx",
     });
     expect(keysOf(ctrl.ztReferenceProvenance!)).toEqual([
       "checkedOn",

@@ -89,7 +89,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "npx prisma migrate deploy && yarn dev"
+    command: sh -c "yarn prisma migrate deploy && yarn dev"
     volumes:
       - ./app:/app
       - /app/node_modules

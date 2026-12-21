@@ -27,26 +27,35 @@ import { fileURLToPath } from "node:url";
  * The term list and the line scanner are shared with the product tests rather than
  * restated here, so every gate judges the tree against one definition.
  */
-import { CATALOG_MARKERS, offendingLines } from "../catalog-vocabulary";
+import {
+  CATALOG_MARKERS,
+  CATALOG_VOCABULARY,
+  offendingLines,
+  SOURCE_VOCABULARY,
+} from "../catalog-vocabulary";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 /**
  * What ships, as paths from the repository root:
- *   - `app/`, except `app/prisma/migrations/`
+ *   - `app/`, except the migrations dated at or before `BASELINE_CUT`
  *   - `scripts/`, `infra/`, `backend/`, `docs/runbooks/` and `docs/scripts/`, whole
  *   - the files directly in `docs/` and in `docs/architecture/`, not their other folders
  *   - every top-level file except Markdown and `code.json`, and `README.md`
- * The migrations are left out because the export replaces them with one baseline built
- * from the schema this sweep covers. The seed SQL is swept like everything else: it is
- * the prose the line serves. `docs/`'s other folders, the other top-level Markdown and
- * `.github/` are the export's to remove or rewrite. `code.json` is the export's too: the
- * export generates it at the root, and it names the maintainers' organisation, as the
- * community Markdown does.
+ * The migrations up to the cut are left out because the export replaces them with a fixed
+ * baseline; each later one ships as it is, so it is swept. The cut is the newest migration
+ * that baseline holds, and the export stops if the two disagree. The seed SQL is
+ * swept like everything else: it is the prose the line serves. `docs/`'s other folders, the
+ * other top-level Markdown and `.github/` are the export's to remove or rewrite. `code.json`
+ * is the export's too: the export generates it at the root, and it names the maintainers'
+ * organisation, as the community Markdown does.
  */
+const BASELINE_CUT = "20261117010000";
+
 function ships(path: string): boolean {
-  if (path.startsWith("app/"))
-    return !path.startsWith("app/prisma/migrations/");
+  const stamp = /^app\/prisma\/migrations\/(\d+)_[^/]+\//.exec(path)?.[1];
+  if (stamp !== undefined) return stamp > BASELINE_CUT;
+  if (path.startsWith("app/")) return true;
   if (/^(scripts|infra|backend|docs\/runbooks|docs\/scripts)\//.test(path))
     return true;
   if (/^docs\/(architecture\/)?[^/]+$/.test(path)) return true;
@@ -135,6 +144,33 @@ describe("catalog vocabulary in what this repository ships", () => {
     expect(
       offendingLines("a control from the catalog\nand its discussion"),
     ).toEqual([]);
+  });
+
+  it("passes the public repository's own address, and nothing else", () => {
+    // The issue form readers report to lives in the maintainers' organisation.
+    const own = "https://github.com/CMS-Enterprise/nist-decoder-ring-cisa";
+    expect(offendingLines(`${own}/issues/new`)).toEqual([]);
+    expect(offendingLines(`${own}?title=x`)).toEqual([]);
+    expect(offendingLines(own.toLowerCase())).toEqual([]);
+    // Split, as the generators' boundary tests do, so the export's scan passes this file.
+    const org = "C" + "MS";
+    for (const line of [
+      `https://github.com/${org}-Enterprise/zt-decoder-ring`,
+      `${own}-fork`,
+      `${org}-Enterprise`,
+      `the ${org} organisation`,
+      `${own} for ${org} readers`,
+    ]) {
+      expect(offendingLines(line), line).toHaveLength(1);
+    }
+  });
+
+  it("lets the address through only in committed files, not at the server or on the page", () => {
+    // The server's catalog boundary and the checks on rendered text read CATALOG_VOCABULARY,
+    // which has no exception: nothing the app serves or shows as text needs one.
+    const own = "https://github.com/CMS-Enterprise/nist-decoder-ring-cisa";
+    expect(own).toMatch(CATALOG_VOCABULARY);
+    expect(own).not.toMatch(SOURCE_VOCABULARY);
   });
 
   it("names no catalog anywhere", () => {

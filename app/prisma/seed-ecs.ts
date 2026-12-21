@@ -22,7 +22,9 @@
  *
  * Invoked from the ECS seed task (see
  * infra/modules/compute/ecs_migration_tasks.tf), which overrides the
- * container command to `["node", "--import", "tsx", "prisma/seed-ecs.ts"]`.
+ * container command to `["node", "prisma/seed-ecs.ts"]`. Node strips the
+ * types itself, so this file and what it imports use only syntax it can
+ * erase, and import each other by their `.ts` names.
  * The entrypoint composes DATABASE_URL from the RDS master user secret
  * (sslmode=verify-full&sslrootcert=<bundle>&uselibpqcompat=true, so
  * node-postgres verifies the RDS cert chain + identity via libpq SSL
@@ -38,9 +40,9 @@ import {
   resolveCatalogDir,
   SEED_ROOT,
   seedFilesIn,
-} from "./catalog-dir.js";
+} from "./catalog-dir.ts";
 import { Client } from "pg";
-import { seedProgress } from "./seed-progress.js";
+import { seedProgress } from "./seed-progress.ts";
 
 /**
  * Refuses a URL that names no database. pg would then connect to a database

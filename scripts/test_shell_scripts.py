@@ -1,7 +1,7 @@
 """Smoke tests for the shell scripts under scripts/.
 
 Each script runs for real, through bash, with the commands it reaches outside the
-repository (aws, docker, ps, sleep, terraform, trivy) replaced by stubs placed first on PATH. A stub
+repository (aws, docker, gitleaks, ps, sleep, terraform, trivy) replaced by stubs placed first on PATH. A stub
 records every call it receives and answers from fixtures the test writes, so no test
 touches AWS, the network, a container or a database, and each one can assert what the
 script would have run.
@@ -42,6 +42,15 @@ def _calls(log):
     return [line.rstrip(_SEP).split(_SEP) for line in log.read_text().splitlines() if line]
 
 
+def _install(script, root):
+    """A copy of a script under root/scripts/, for a script that finds its root from where it sits."""
+    (root / "scripts").mkdir(parents=True, exist_ok=True)
+    copy = root / "scripts" / script
+    copy.write_text((SCRIPTS / script).read_text())
+    copy.chmod(0o755)
+    return copy
+
+
 # Every variable the scripts read from the caller's shell. A test sets the ones it
 # means; the rest are cleared so a developer's exported AWS_REGION, or a NAME_PREFIX
 # Make passes down, cannot change what a test sees.
@@ -59,21 +68,21 @@ _DENY = 'echo "unexpected call: $(basename "$0") $*" >&2; echo "$(basename "$0")
 def sandbox(tmp_path):
     """A stub directory on PATH, a call log, and a runner for a script under scripts/.
 
-    aws, docker, ps, terraform and trivy refuse any call a test did not stub, and the test
-    fails if one was refused, so no test reaches the real command by accident."""
+    aws, docker, gitleaks, ps, terraform and trivy refuse any call a test did not stub, and
+    the test fails if one was refused, so no test reaches the real command by accident."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "calls.log"
     _stub(bin_dir, "sleep")
-    for name in ("aws", "docker", "ps", "terraform", "trivy"):
+    for name in ("aws", "docker", "gitleaks", "ps", "terraform", "trivy"):
         _stub(bin_dir, name, _DENY)
 
-    def run(script, *args, cwd=tmp_path, env=None):
+    def run(script, *args, cwd=tmp_path, env=None, as_given=False):
         full_env = {k: v for k, v in os.environ.items() if k not in _SCRIPT_ENV}
         full_env.update(PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", STUB_LOG=str(log), STUB_DIR=str(tmp_path))
         full_env.update(env or {})
         return subprocess.run(
-            ["bash", str(SCRIPTS / script), *args],
+            ["bash", str(script) if as_given else str(SCRIPTS / script), *args],
             cwd=cwd, env=full_env, capture_output=True, text=True,
         )
 
@@ -286,9 +295,19 @@ def test_refresh_fails_without_changing_the_file(sandbox, text, digests, message
 
 # --- scan-base.sh ----------------------------------------------------------------
 #
-# trivy is stubbed: it records each scan, and exits 1 for the image named in FAIL_REF,
-# as a finding the policy fails, or a failed pull, would.
+# docker and trivy are stubbed: each records its call. docker exits 1 for the stage named in
+# FAIL_STAGE, as a failed build or a failed pull would; trivy exits 1 for the image named in
+# FAIL_REF, as a finding the policy fails would. Each pinned base takes two scans: its OS
+# packages in the pinned image, and its language packages in the stage built on it.
 
+_DOCKER_BUILD = r"""
+prev=""
+for a in "$@"; do
+  [ "$prev" = "--target" ] && [ -n "${FAIL_STAGE:-}" ] && [ "$a" = "$FAIL_STAGE" ] && exit 1
+  prev="$a"
+done
+exit 0
+"""
 _TRIVY = r"""
 for a in "$@"; do
   [ -n "${FAIL_REF:-}" ] && [ "$a" = "$FAIL_REF" ] && exit 1
@@ -300,39 +319,73 @@ _DEV_BASE = f"dhi.io/node:24-alpine3.22-dev@{_OLD}"
 _RUN_BASE = f"dhi.io/node:24-alpine3.22@{_NEW}"
 _STAGES = (
     f"FROM --platform=$BUILDPLATFORM {_DEV_BASE} AS base\n"
-    "RUN apk add --no-cache libc6-compat\n"
+    "RUN rm -rf /opt/nodejs/node-v24/lib/node_modules/npm\n"
     "FROM base AS deps\n"
     "from base as builder\n"
-    f"FROM {_RUN_BASE} AS runner\n"
+    f"FROM {_RUN_BASE} AS runtime-base\n"
+    "FROM runtime-base AS runner\n"
 )
+
+
+def _build(stage):
+    return ["build", "--quiet", "--platform", "linux/arm64", "--target", stage,
+            "-t", f"ztdr-scan-base:{stage}", "-f", "Dockerfile", "."]
+
+
+def _scan_os(image):
+    return ["image", "--config", "trivy.yaml", "--platform", "linux/arm64", "--pkg-types", "os", image]
+
+
+def _scan_library(stage):
+    return ["image", "--config", "trivy.yaml", "--pkg-types", "library", f"ztdr-scan-base:{stage}"]
 
 
 def _scan_base(run, dockerfile, **env):
     (run.dir / "Dockerfile").write_text(dockerfile)
     (run.dir / "trivy.yaml").write_text("exit-code: 1\n")
+    _stub(run.bin, "docker", _DOCKER_BUILD)
     _stub(run.bin, "trivy", _TRIVY)
     result = run("scan-base.sh", "Dockerfile", env=env)
-    return result, [c[1:] for c in _calls(run.log) if c[0] == "trivy"]
+    calls = [c for c in _calls(run.log) if c[0] in ("docker", "trivy")]
+    return result, [c[1:] for c in calls if c[0] == "docker"], [c[1:] for c in calls if c[0] == "trivy"]
 
 
-def test_scan_base_scans_every_pinned_base_against_the_policy(sandbox):
-    result, scans = _scan_base(sandbox, _STAGES)
+def test_scan_base_scans_each_pinned_base_and_the_stage_built_on_it(sandbox):
+    result, builds, scans = _scan_base(sandbox, _STAGES)
     assert result.returncode == 0, result.stderr
-    # One scan per pinned base, in file order; the stages built on `base` add none.
+    # Per pinned base, in file order: its OS packages as pinned, so a VEX statement can name
+    # the digest; then its language packages in the stage built directly on it, so what that
+    # stage removes is not counted. The stages built on those add nothing.
+    assert builds == [_build("base"), _build("runtime-base")]
     assert scans == [
-        ["image", "--config", "trivy.yaml", "--platform", "linux/arm64", _DEV_BASE],
-        ["image", "--config", "trivy.yaml", "--platform", "linux/arm64", _RUN_BASE],
-    ], "every base takes its policy, exit code included, from trivy.yaml"
+        _scan_os(_DEV_BASE), _scan_library("base"),
+        _scan_os(_RUN_BASE), _scan_library("runtime-base"),
+    ], "every scan takes its policy, exit code included, from trivy.yaml"
     assert "Every pinned base image passes" in result.stdout
 
 
-@pytest.mark.parametrize("failing", [_RUN_BASE, _DEV_BASE], ids=["runner-base", "build-base"])
-def test_scan_base_fails_on_any_base_after_scanning_every_one(sandbox, failing):
-    """A build stage's base gates as the runner's does. Every base is scanned first."""
-    result, scans = _scan_base(sandbox, _STAGES, FAIL_REF=failing)
+@pytest.mark.parametrize(
+    "failure, scanned",
+    [
+        ({"FAIL_REF": _RUN_BASE}, ["base", "runtime-base"]),
+        ({"FAIL_REF": _DEV_BASE}, ["base", "runtime-base"]),
+        ({"FAIL_REF": "ztdr-scan-base:runtime-base"}, ["base", "runtime-base"]),
+        ({"FAIL_REF": "ztdr-scan-base:base"}, ["base", "runtime-base"]),
+        ({"FAIL_STAGE": "base"}, ["runtime-base"]),
+        ({"FAIL_STAGE": "runtime-base"}, ["base"]),
+    ],
+    ids=["runner-base-os", "build-base-os", "runner-base-library", "build-base-library",
+         "build-base-unbuilt", "runner-base-unbuilt"],
+)
+def test_scan_base_fails_on_any_base_after_trying_every_one(sandbox, failure, scanned):
+    """A build stage's base gates as the runner's does, in either scan, and a stage that can't
+    be built fails the run as a finding does. Every base is tried first."""
+    result, builds, scans = _scan_base(sandbox, _STAGES, **failure)
     assert result.returncode == 1
-    assert [s[-1] for s in scans] == [_DEV_BASE, _RUN_BASE]
-    assert "failed the scan, or could not be scanned" in result.stderr
+    assert [b[5] for b in builds] == ["base", "runtime-base"]
+    assert [s for s in scans if "os" in s] == [_scan_os(_DEV_BASE), _scan_os(_RUN_BASE)]
+    assert [s for s in scans if "library" in s] == [_scan_library(stage) for stage in scanned]
+    assert "failed the scan, or could not be built or scanned" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -341,14 +394,15 @@ def test_scan_base_fails_on_any_base_after_scanning_every_one(sandbox, failing):
         ("FROM scratch AS runner\n", "pins a base image by digest"),
         (f"FROM node:24-alpine AS base\nFROM {_RUN_BASE} AS runner\n", "Dockerfile:1: node:24-alpine"),
         (f"FROM {_DEV_BASE} AS base\nFROM node:24-alpine AS runner\n", "Dockerfile:2: node:24-alpine"),
+        (f"FROM {_DEV_BASE} AS base\nFROM {_RUN_BASE}\n", f"Dockerfile:2: {_RUN_BASE}"),
     ],
-    ids=["nothing-pinned", "build-base-by-tag", "runner-base-by-tag"],
+    ids=["nothing-pinned", "build-base-by-tag", "runner-base-by-tag", "pinned-base-unnamed"],
 )
 def test_scan_base_refuses_a_dockerfile_it_cannot_vouch_for(sandbox, dockerfile, message):
-    result, scans = _scan_base(sandbox, dockerfile)
+    result, builds, scans = _scan_base(sandbox, dockerfile)
     assert result.returncode == 1
     assert message in result.stderr
-    assert scans == []
+    assert builds == [] and scans == []
 
 
 def _make(run, *args, **env):
@@ -368,11 +422,11 @@ def test_make_test_integration_runs_the_suite_without_a_scan(sandbox, ci):
     assert "yarn test:integration" in result.stdout
 
 
-def test_make_pre_push_scans_the_bases_before_the_code_checks(sandbox):
+def test_make_pre_push_scans_for_secrets_and_the_bases_before_the_code_checks(sandbox):
     result = _make(sandbox, "-n", "pre-push")
     assert result.returncode == 0, result.stderr
     out = result.stdout
-    steps = ["scan-base.sh Dockerfile", "yarn run check", "version-guard", "yarn test:coverage", "check-seed-sql.py", "prisma validate"]
+    steps = ["scan-secrets.sh", "scan-base.sh Dockerfile", "yarn run check", "version-guard", "yarn test:coverage", "check-seed-sql.py", "prisma validate"]
     positions = [out.index(s) for s in steps]
     assert positions == sorted(positions), out
 
@@ -397,6 +451,134 @@ def test_make_set_version_writes_a_root_code_json_after_package_json(sandbox):
     assert order == sorted(order), result.stdout
     assert "lastModified:now" in lines[write] and "metadataLastUpdated:now" in lines[write], lines[write]
 
+
+
+# --- scan-secrets.sh ----------------------------------------------------------
+
+# git as the scan sees it: the sandbox is the repository's top level unless a file named
+# toplevel names another (empty: git refuses the folder), and a file named shallow says the
+# clone is shallow.
+_SCAN_GIT = r"""
+case "$*" in
+  "rev-parse --show-toplevel")
+    if [ ! -e "$STUB_DIR/toplevel" ]; then (cd "$STUB_DIR" && pwd -P)
+    elif [ -s "$STUB_DIR/toplevel" ]; then cat "$STUB_DIR/toplevel"
+    else echo "fatal: detected dubious ownership in repository" >&2; exit 128; fi ;;
+  "rev-parse --is-shallow-repository") [ -e "$STUB_DIR/shallow" ] && echo true || echo false ;;
+  *) echo "unexpected git $*" >&2; exit 97 ;;
+esac
+"""
+
+# curl writes whatever bytes DOWNLOAD names to the -o path, as a download of the release would.
+_SCAN_CURL = r"""
+while [ $# -gt 0 ]; do [ "$1" = -o ] && { shift; out="$1"; }; shift; done
+printf '%s' "${DOWNLOAD:-not a gitleaks release}" > "$out"
+"""
+
+
+def _scan_platform():
+    os_name = {"Darwin": "darwin", "Linux": "linux"}[os.uname().sysname]
+    arch = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}[os.uname().machine]
+    return f"{os_name}_{arch}"
+
+
+@pytest.fixture
+def scan(sandbox):
+    """scan-secrets.sh in the sandbox, with its config present and the cache in the sandbox."""
+    (sandbox.dir / ".github").mkdir()
+    (sandbox.dir / ".github" / ".gitleaks.toml").write_text("[extend]\nuseDefault = true\n")
+    _stub(sandbox.bin, "git", _SCAN_GIT)
+    _stub(sandbox.bin, "curl", _DENY)
+    cache = sandbox.dir / "cache"
+    sandbox.cache = cache
+    sandbox.cached = cache / "8.30.1" / _scan_platform() / "gitleaks"
+    (sandbox.dir / ".git").mkdir()
+    script = _install("scan-secrets.sh", sandbox.dir)
+    sandbox.scan = lambda **env: sandbox(script, env={"GITLEAKS_CACHE": str(cache), **env})
+    return sandbox
+
+
+def _cache_gitleaks(scan, version="8.30.1"):
+    """A gitleaks already in the cache, which logs its calls and exits FINDINGS (default 0)."""
+    scan.cached.parent.mkdir(parents=True)
+    scan.cached.write_text(
+        "#!/usr/bin/env bash\n" + _LOG_CALL
+        + f'[ "$1" = version ] && {{ echo {version}; exit 0; }}\nexit "${{FINDINGS:-0}}"\n'
+    )
+    scan.cached.chmod(0o755)
+
+
+def test_scan_secrets_refuses_a_shallow_clone_before_fetching_anything(scan):
+    (scan.dir / "shallow").touch()
+    result = scan.scan()
+    assert result.returncode == 1
+    assert "This clone is shallow" in result.stderr
+    assert not scan.cached.exists()
+
+
+def test_scan_secrets_keeps_nothing_from_a_download_that_fails_its_checksum(scan):
+    _stub(scan.bin, "curl", _SCAN_CURL)
+    result = scan.scan(DOWNLOAD="a tampered archive")
+    assert result.returncode == 1
+    assert "not the pinned" in result.stderr and "Nothing was kept" in result.stderr
+    assert not scan.cached.exists()
+    assert [c[0] for c in _calls(scan.log)].count("curl") == 1
+
+
+@pytest.mark.parametrize("findings", [0, 1], ids=["clean", "a-finding"])
+def test_scan_secrets_scans_head_with_the_config_and_passes_on_the_exit_status(scan, findings):
+    _cache_gitleaks(scan)
+    result = scan.scan(FINDINGS=str(findings))
+    assert result.returncode == findings, result.stderr
+    run = [c[1:] for c in _calls(scan.log) if c[0] == "gitleaks" and c[1] != "version"]
+    assert run == [["git", ".", "--config", ".github/.gitleaks.toml", "--log-opts=HEAD", "--redact", "--no-banner", "--verbose"]]
+    assert "curl" not in [c[0] for c in _calls(scan.log)]
+
+
+def test_scan_secrets_refuses_a_release_without_asking_git(scan):
+    # A release extracted with git archive has no .git, wherever it sits; git would answer for
+    # any checkout around it.
+    (scan.dir / ".git").rmdir()
+    result = scan.scan()
+    assert result.returncode == 1
+    assert "is not a git checkout" in result.stderr, result.stderr
+    assert [c for c in _calls(scan.log) if c[0] == "git"] == []
+    assert not scan.cached.exists()
+
+
+def test_scan_secrets_refuses_a_folder_below_the_top_of_its_checkout(scan):
+    (scan.dir / "toplevel").write_text("/elsewhere/outer")
+    result = scan.scan()
+    assert result.returncode == 1
+    assert "is not the top of a git checkout" in result.stderr, result.stderr
+    assert not scan.cached.exists()
+
+
+def test_scan_secrets_shows_why_git_refused_the_checkout(scan):
+    (scan.dir / "toplevel").write_text("")
+    result = scan.scan()
+    assert result.returncode == 1
+    assert "dubious ownership" in result.stderr, result.stderr
+    assert "git could not read" in result.stderr, result.stderr
+    assert not scan.cached.exists()
+
+
+def test_scan_secrets_called_through_a_symlink_scans_the_checkout_it_links_to(scan):
+    _cache_gitleaks(scan)
+    link = scan.dir / "elsewhere" / "bin" / "scan-secrets.sh"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(scan.dir / "scripts" / "scan-secrets.sh")
+    result = scan(link, cwd=link.parent, as_given=True, env={"GITLEAKS_CACHE": str(scan.cache)})
+    assert result.returncode == 0, result.stderr
+    assert [c[1] for c in _calls(scan.log) if c[0] == "gitleaks"] == ["version", "git"]
+
+
+def test_scan_secrets_refuses_a_cached_binary_of_another_version(scan):
+    _cache_gitleaks(scan, version="8.29.0")
+    result = scan.scan()
+    assert result.returncode == 1
+    assert "not 8.30.1" in result.stderr
+    assert [c[1] for c in _calls(scan.log) if c[0] == "gitleaks"] == ["version"]
 
 # --- check-environment.sh -----------------------------------------------------
 
@@ -457,10 +639,11 @@ esac
 
 @pytest.fixture
 def worktree(sandbox):
-    """A git work tree to run local-env.sh in, since it finds its root with git."""
+    """A git work tree with local-env.sh in it, since the script finds its root from where it sits."""
     root = sandbox.dir / "worktree"
     (root / "app").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(root)], check=True)
+    _install("local-env.sh", root)
     _stub(sandbox.bin, "docker", _DOCKER_LOCAL_ENV)
     return root.resolve()
 
@@ -473,7 +656,7 @@ def _container(run, name, owner, running=True):
 
 
 def _local_env(run, root, *args, **env):
-    return run("local-env.sh", *args, cwd=root, env={"DEV_DB_NAME": "zt_checkout_a", **env})
+    return run(root / "scripts" / "local-env.sh", *args, cwd=root, env={"DEV_DB_NAME": "zt_checkout_a", **env})
 
 
 def _docker_calls(run):
@@ -655,6 +838,158 @@ def test_local_env_without_a_known_command_prints_usage(sandbox, worktree, args)
     assert result.returncode == 1
     assert "usage:" in result.stderr
     assert _docker_calls(sandbox) == []
+
+
+# --- a release outside its own checkout ----------------------------------------
+#
+# A release extracted with git archive has no .git of its own. Extracted into a folder inside
+# another checkout, git answers for that checkout; extracted anywhere else, git has no answer.
+
+def _release(sandbox, place):
+    """A release with local-env.sh and an app/.env naming this checkout's database, extracted
+    inside another checkout whose app/.env names another's, or outside any checkout."""
+    if place == "inside-another-checkout":
+        outer = sandbox.dir / "outer"
+        (outer / "app").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(outer)], check=True)
+        (outer / "app" / ".env").write_text("DATABASE_URL=postgresql://u:p@localhost:5439/zt_checkout_b\n")
+        release = outer / "release"
+    else:
+        release = sandbox.dir / "release"
+    (release / "app").mkdir(parents=True)
+    (release / "app" / ".env").write_text("DATABASE_URL=postgresql://u:p@localhost:5439/zt_checkout_a\n")
+    _install("local-env.sh", release)
+    _stub(sandbox.bin, "docker", _DOCKER_LOCAL_ENV)
+    return release.resolve()
+
+
+_PLACES = ["inside-another-checkout", "outside-any-checkout"]
+
+
+def _no_git_above(sandbox):
+    # Whatever folder the test run sits in, git looks no higher than the sandbox.
+    return {"GIT_CEILING_DIRECTORIES": str(sandbox.dir.resolve())}
+
+
+@pytest.mark.parametrize("place", _PLACES)
+def test_guard_in_a_release_reads_the_releases_own_app_env(sandbox, place):
+    release = _release(sandbox, place)
+    result = _local_env(sandbox, release, "guard", **_no_git_above(sandbox))
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize("place", _PLACES)
+def test_status_in_a_release_names_the_release_and_lists_no_worktrees(sandbox, place):
+    release = _release(sandbox, place)
+    _stub(sandbox.bin, "lsof", "exit 1\n")
+    _stub(sandbox.bin, "ss")
+    result = _local_env(sandbox, release, "status", **_no_git_above(sandbox))
+    assert result.returncode == 0, result.stderr
+    assert f"Local environment for {release}\n" in result.stdout, result.stdout
+    assert result.stdout.rstrip().endswith("Worktrees:\n  (not a git checkout)"), result.stdout
+
+
+def test_status_in_a_release_knows_its_own_containers_from_a_path_in_another_case(sandbox):
+    # Without git, a path typed in another case on a case-insensitive disk is the same folder,
+    # though pwd keeps the typed case and docker gives the disk's own.
+    release = _release(sandbox, "outside-any-checkout")
+    other_case = release.parent / release.name.upper()
+    if not other_case.exists():
+        pytest.skip("the disk is case-sensitive")
+    elsewhere = sandbox.dir / "elsewhere"
+    elsewhere.mkdir()
+    _stub(sandbox.bin, "lsof", "exit 1\n")
+    _stub(sandbox.bin, "ss", r"""
+case "$*" in
+  -ltnpH) echo 'LISTEN 0 4096 0.0.0.0:13000 0.0.0.0:* users:(("docker-proxy",pid=21,fd=4))'
+          echo 'LISTEN 0 4096 0.0.0.0:13001 0.0.0.0:* users:(("docker-proxy",pid=22,fd=4))' ;;
+esac
+""")
+    _stub(sandbox.bin, "docker", f"""
+if [ "$1" = ps ]; then
+  case "$*" in *Ports*) printf 'ours\\t0.0.0.0:13000->3000/tcp\\t%s\\n' '{release / "app"}'
+                        printf 'theirs\\t0.0.0.0:13001->3000/tcp\\t%s\\n' '{elsewhere}' ;; esac
+  exit 0
+fi
+""" + _DOCKER_LOCAL_ENV)
+    result = _local_env(sandbox, other_case, "status", **_no_git_above(sandbox))
+    assert result.returncode == 0, result.stderr
+    assert re.search(r":13000\s+container ours\s+this repository", result.stdout), result.stdout
+    assert re.search(r":13001\s+container theirs\s+not this repository", result.stdout), result.stdout
+
+
+def test_guard_in_a_release_ignores_an_exported_cdpath(sandbox):
+    # With CDPATH set, cd prints the folder it moves to; the root must not pick that up. cd
+    # consults CDPATH only for a relative path, so the script is called by one, as make calls it.
+    release = _release(sandbox, "outside-any-checkout")
+    (release / "app" / ".env").write_text("DATABASE_URL=postgresql://u:p@localhost:5439/zt_checkout_b\n")
+    result = sandbox("scripts/local-env.sh", "guard", cwd=release, as_given=True,
+                     env={"DEV_DB_NAME": "zt_checkout_a", "CDPATH": ".", **_no_git_above(sandbox)})
+    assert result.returncode == 1
+    assert "names database 'zt_checkout_b'" in result.stderr, result.stderr
+
+
+def _link(target, link, relative):
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(os.path.relpath(target, link.parent) if relative else target)
+    return link
+
+
+@pytest.mark.parametrize("how", ["absolute-link", "relative-link", "link-to-a-link", "linked-folder"])
+def test_a_release_called_through_a_symlink_finds_its_own_root(sandbox, how):
+    release = _release(sandbox, "outside-any-checkout")
+    script = release / "scripts" / "local-env.sh"
+    elsewhere = sandbox.dir / "elsewhere"
+    if how == "absolute-link":
+        call = _link(script, elsewhere / "bin" / "local-env.sh", relative=False)
+    elif how == "relative-link":
+        call = _link(script, elsewhere / "bin" / "local-env.sh", relative=True)
+    elif how == "link-to-a-link":
+        first = _link(script, elsewhere / "one" / "local-env.sh", relative=True)
+        call = _link(first, elsewhere / "two" / "local-env.sh", relative=False)
+    else:
+        call = _link(release / "scripts", elsewhere / "bin", relative=False) / "local-env.sh"
+    _stub(sandbox.bin, "lsof", "exit 1\n")
+    _stub(sandbox.bin, "ss")
+    result = sandbox(call, "status", cwd=sandbox.dir, as_given=True,
+                     env={"DEV_DB_NAME": "zt_checkout_a", **_no_git_above(sandbox)})
+    assert result.returncode == 0, result.stderr
+    assert f"Local environment for {release}\n" in result.stdout, result.stdout
+
+
+def test_status_in_a_checkout_lists_its_worktrees(sandbox, worktree):
+    _stub(sandbox.bin, "lsof", "exit 1\n")
+    _stub(sandbox.bin, "ss")
+    result = _local_env(sandbox, worktree, "status")
+    assert result.returncode == 0, result.stderr
+    listed = result.stdout.split("Worktrees:\n", 1)[1].splitlines()
+    assert [line.split()[0] for line in listed] == [str(worktree)], result.stdout
+
+
+def test_local_env_in_a_checkout_shows_why_git_refused_it(sandbox, worktree):
+    # git refuses a repository another user owns; the script stops with git's reason rather
+    # than treating the checkout as a folder without git. The machine's own git config is left
+    # out, since a CI runner's can trust every folder (safe.directory = *).
+    result = _local_env(sandbox, worktree, "status", GIT_TEST_ASSUME_DIFFERENT_OWNER="1",
+                        GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_COUNT="0")
+    assert result.returncode != 0
+    assert "dubious ownership" in result.stderr, result.stderr
+    assert _docker_calls(sandbox) == []
+
+
+def test_status_knows_its_checkout_from_a_path_in_another_case(sandbox, worktree):
+    # On a case-insensitive disk, as macOS has by default, a path typed in another case is the
+    # same folder, though pwd keeps the typed case and git gives the real one.
+    other_case = worktree.parent / worktree.name.upper()
+    if not other_case.exists():
+        pytest.skip("the disk is case-sensitive")
+    _stub(sandbox.bin, "lsof", "exit 1\n")
+    _stub(sandbox.bin, "ss")
+    result = _local_env(sandbox, other_case, "status")
+    assert result.returncode == 0, result.stderr
+    assert f"Local environment for {worktree}\n" in result.stdout, result.stdout
+    assert "(not a git checkout)" not in result.stdout, result.stdout
 
 
 # --- a listener only ss sees ---------------------------------------------------

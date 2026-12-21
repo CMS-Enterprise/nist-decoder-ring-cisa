@@ -57,8 +57,8 @@ const CORPORA: Record<
   cisa: {
     home: "https://www.cisa.gov/zero-trust-maturity-model",
     describe:
-      "the CISA Zero Trust Maturity Model and the guidance CISA publishes around it",
-    title: "the Zero Trust references from CISA",
+      "the CISA Zero Trust Maturity Model, the guidance published around it and the SP 800-53 control mapping NIST publishes with SP 1800-35",
+    title: "the Zero Trust references from CISA, OMB and NIST",
   },
 };
 

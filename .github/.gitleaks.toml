@@ -1,51 +1,36 @@
-title = "Custom Gitleaks Config for Common Secrets"
+title = "zt-decoder-ring secret scan"
+
+# gitleaks' default rules, with this repository's additions below. A config with rules of
+# its own and no [extend] replaces the defaults instead of adding to them.
+[extend]
+useDefault = true
 
 [[allowlists]]
-description = "Global allowlist"
-# The vendored Yarn release (app/.yarn/releases/) is minified JavaScript whose encoded
-# strings match key patterns; it holds no credentials.
+description = "The vendored Yarn release: a minified third-party bundle whose encoded strings look like keys"
 paths = [
   '''(^|/)\.yarn/releases/yarn-[0-9.]+\.cjs$''',
 ]
-version = "2"
 
-#[allowlist]
-#description = "Global allowlist"
-# --- Replace with your local secret files ---
-
-# --- Common Secrets ---
+# The app reads DATABASE_URL, and no default rule matches a connection string's password.
 [[rules]]
-id = "github-pat"
-description = "GitHub Personal Access Token"
-regex = '''ghp_[0-9A-Za-z]{36}'''
-tags = ["key", "GitHub"]
+id = "postgres-url-password"
+description = "PostgreSQL connection string with an inline password"
+regex = '''postgres(?:ql)?://[^:@/\s'"`]+:([^@/\s'"`]{6,})@([^/:\s'"`]+)'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://"]
 
-[[rules]]
-id = "slack-token"
-description = "Slack Token"
-regex = '''xox[baprs]-[0-9A-Za-z]{10,48}'''
-tags = ["key", "slack"]
+  [[rules.allowlists]]
+  description = "Local and container hosts, documentation hosts, and template placeholders"
+  regexTarget = "match"
+  regexes = [
+    '''@(?:localhost|127\.0\.0\.1|db|[a-z0-9.-]*example\.(?:com|org|gov|internal))$''',
+  ]
 
-[[rules]]
-id = "google-api-key"
-description = "Google API Key"
-regex = '''AIza[0-9A-Za-z\-_]{35}'''
-tags = ["key", "Google"]
+  [[rules.allowlists]]
+  description = "A password that is a template placeholder, not a value"
+  regexTarget = "secret"
+  regexes = ['''^\$\{''']
 
-[[rules]]
-id = "aws-access-key"
-description = "AWS Access Key"
-regex = '''(A3T[A-Z0-9]|AKIA|ASIA|AGPA|AIDA|AROA|AIPA|ANPA)[A-Z0-9]{16}'''
-tags = ["AWS"]
-
-[[rules]]
-id = "aws-secret-key"
-description = "AWS Secret Key"
-regex = '''(?i)aws(.{0,20})?(?-i)['"][0-9a-zA-Z/+]{40}['"]'''
-tags = ["AWS"]
-
-[[rules]]
-id = "private-key"
-description = "Private Key"
-regex = '''-----BEGIN( RSA| EC| DSA)? PRIVATE KEY-----'''
-tags = ["private"]
+  [[rules.allowlists]]
+  description = "The ECS seed task's tests build URLs for made-up hosts"
+  paths = ['''^app/prisma/__tests__/seed-ecs\.test\.ts$''']

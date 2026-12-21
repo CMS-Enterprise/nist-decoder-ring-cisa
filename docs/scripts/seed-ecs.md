@@ -6,7 +6,7 @@
 
 Holds `loadSeed`, the one seed loop, and is the ECS seed task's entry point. `loadSeed` runs every `.sql` file in a catalog's directory, in filename order, as one `pg` query per file. Postgres runs each file as one transaction, so a failing file leaves nothing of itself behind. [`seed.ts`](./seed.md) imports the same function for `prisma db seed`.
 
-Importing the file runs nothing. The task's work starts only when the file is the script node was started with, which holds under `tsx` and under `node --import tsx`.
+Importing the file runs nothing. The task's work starts only when the file is the script node was started with.
 
 ## Usage
 
@@ -15,7 +15,7 @@ AWS_PROFILE=<env-profile> make ecs-run-seed ENV=dev   # the ECS task
 make seed-ecs-local                                    # the same entry point against the local dev database
 ```
 
-The ECS task runs `node --import tsx prisma/seed-ecs.ts`; `app/entrypoint.mjs` composes `DATABASE_URL` before it starts. The catalog comes from `SEED_CATALOG` or `--catalog=<name>`. Runbook: [ecs-migration-and-seed.md](../runbooks/ecs-migration-and-seed.md).
+The ECS task and `make seed-ecs-local` both run `node prisma/seed-ecs.ts`. Node strips the types itself, so the file and what it imports use only syntax Node can erase, and import each other by their `.ts` names; the image carries no TypeScript loader. `app/entrypoint.mjs` composes `DATABASE_URL` before the task starts. The catalog comes from `SEED_CATALOG` or `--catalog=<name>`. Runbook: [ecs-migration-and-seed.md](../runbooks/ecs-migration-and-seed.md).
 
 ## Notes
 

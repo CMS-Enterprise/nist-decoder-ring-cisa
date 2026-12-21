@@ -257,10 +257,10 @@ A release lands as a reviewed pull request, like any other change. Where the def
 
 1. Branch from the default branch.
 2. Run `make scan-base`. A fixed HIGH or CRITICAL CVE in a pinned base fails here in seconds; in the runner's base it would also fail the release image's scan later, after a full build. If it fails, run `make refresh-image-digests` and commit the new pins with the release, or record a finding assessed as not reachable in `security/vex.openvex.json` (see `docs/testing.md`).
-3. Set the version in `app/package.json` and in both environments' `container_image_tag`. `make set-version VERSION=<x.y.z> ENV=<env>` does both for one environment, and `make release-image` runs it when it builds the image. Where the repository has a `code.json` at its root, `make set-version` also sets its version and its `lastModified` and `metadataLastUpdated` dates, and `make check-version`, which `make tag-release` runs, fails when that version differs from `app/package.json`'s.
+3. Set the version in `app/package.json` and in both environments' `container_image_tag`. `make set-version VERSION=<x.y.z> ENV=<env>` does both for one environment, and `make release-image` runs it when it builds the image. Where the repository has a `code.json` at its root, `make set-version` also sets its version and its `lastModified` and `metadataLastUpdated` dates, and `make check-version`, which `make ci-check` runs, fails when that version differs from `app/package.json`'s.
 4. Add the release's entry to `CHANGELOG.md`, each line linked to its pull request. `yarn release:dry-run` drafts one from the conventional commits, as a starting point.
 5. Open the pull request, listing the pull requests the release carries.
-6. Once it merges, tag its merge commit `v<x.y.z>`.
+6. Once it merges, tag its merge commit `v<x.y.z>` with a signed, annotated tag (`git tag -s`).
 
 The version lives in `app/package.json` and the image tags. The sections below describe what `commit-and-tag-version` itself does.
 

@@ -34,14 +34,34 @@ baseline: baseline.json
 # never reaches, and focus that does not show. Each page and the modal get one, in both
 # themes, since a focus ring's contrast is the theme's. The filtered cakes repeat the
 # cake's chips, and Tab closes the search's list, so neither has one.
+#
+# Each state that scans chooses its theme in the header's Theme control, which stores it,
+# then loads its page again (goto waits for the cake, as a test's own load does). The
+# choice carries to every state after it, so a state that chose none would scan in
+# whichever theme the state before it left: the light states choose Light, and the dark
+# twins below choose Dark.
 tests:
   - id: cake
     path: /
-    # The cake holds several hundred chips; the default stops at 300 Tabs.
-    keyboard: { maxTabs: 1000 }
+    scan: false
+    steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - goto: /
+      - scan:
+          label: light
+      # The cake holds several hundred chips; the default stops at 300 Tabs.
+      - keyboard: { label: light, maxTabs: 1000 }
 
   - id: cake-filtered
     path: /?pillar=IDENTITY
+    scan: false
+    steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - goto: /?pillar=IDENTITY
+      - scan:
+          label: light
 
   # The skip link: the first Tab stop, which moves focus into the cake.
   - id: skip-link
@@ -59,6 +79,9 @@ tests:
     path: /
     scan: false
     steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - goto: /
       - fill: { 'input[aria-label="Search controls"]': access }
       - waitFor: 'input[aria-label="Search controls"] ~ ul a[href^="/control/"]'
       - scan:
@@ -75,6 +98,9 @@ tests:
     path: /
     scan: false
     steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - goto: /
       - click: 'a[href="/control/IA-02"]'
       - waitFor: '[data-control-id="IA-02"] [data-testid="assessment-procedures"]'
       # Opening moves focus into the dialog.
@@ -103,6 +129,9 @@ tests:
     path: /
     scan: false
     steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - goto: /
       - click: 'a[href="/control/IA-02"]'
       - waitFor: '[data-control-id="IA-02"] [data-testid="assessment-procedures"]'
       - click: '[data-control-id="IA-02"] button[data-enhancement="01"]'
@@ -112,23 +141,60 @@ tests:
           scope: '[data-control-id="IA-02"]'
 
   # The export page, then the same page with a control picked. Not scoped: it has no
-  # cake behind it.
+  # cake behind it. goto waits for the cake, which the export page lacks, so this state
+  # chooses Light on the cake and follows its Export link, as its dark twin does.
   - id: export
-    path: /export
-    waitFor: 'input[placeholder^="Control number or name"]'
-    keyboard: true
+    path: /
+    scan: false
     steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - click: 'a[href^="/export"]'
+      - waitFor: 'input[placeholder^="Control number or name"]'
+      - scan:
+          label: light
+      - keyboard: { label: light }
       - fill: { 'input[placeholder^="Control number or name"]': AC-02 }
       - press: Enter
       - waitFor: 'button[aria-label="Remove AC-02"]'
       - scan:
           label: picked
 
-  # Dark twins: each state above again in the dark theme. Each chooses Dark in the
-  # header's Theme control, which stores it, then loads its page again (goto waits for the
-  # cake, as a test's own load does). The <head> script applies dark before first paint, so
-  # nothing on the reloaded page is mid-transition from light, and every scan in a twin
-  # comes after the reload.
+  # The release's changes, which has no cake either, so it follows the header's What
+  # changed link the way the export state follows Export, then opens the withdrawn list.
+  - id: changes
+    path: /
+    scan: false
+    steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - click: 'a[href="/changes"]'
+      - waitFor: 'main[data-release-changes] section'
+      - scan:
+          label: light
+      - keyboard: { label: light }
+      - click: 'main[data-release-changes] summary'
+      - waitFor: 'main[data-release-changes] details[open] li'
+      - scan:
+          label: withdrawn-open
+
+  # Help, reached from the header like the release's changes.
+  - id: help
+    path: /
+    scan: false
+    steps:
+      - click: 'label:has(input[value="light"])'
+      - waitFor: 'html[data-theme="light"]'
+      - click: 'a[href="/help"]'
+      - waitFor: 'main[data-help]'
+      - scan:
+          label: light
+      - keyboard: { label: light }
+
+  # Dark twins: each state above again in the dark theme, choosing Dark the way the light
+  # states choose Light. The <head> script applies dark before first paint, so nothing on
+  # the reloaded page is mid-transition from light, and every scan in a twin comes after
+  # the reload.
   - id: cake-dark
     path: /
     scan: false
@@ -215,3 +281,31 @@ tests:
       - waitFor: 'button[aria-label="Remove AC-02"]'
       - scan:
           label: picked
+
+  - id: changes-dark
+    path: /
+    scan: false
+    steps:
+      - click: 'label:has(input[value="dark"])'
+      - waitFor: 'html[data-theme="dark"]'
+      - click: 'a[href="/changes"]'
+      - waitFor: 'main[data-release-changes] section'
+      - scan:
+          label: dark
+      - keyboard: { label: dark }
+      - click: 'main[data-release-changes] summary'
+      - waitFor: 'main[data-release-changes] details[open] li'
+      - scan:
+          label: withdrawn-open
+
+  - id: help-dark
+    path: /
+    scan: false
+    steps:
+      - click: 'label:has(input[value="dark"])'
+      - waitFor: 'html[data-theme="dark"]'
+      - click: 'a[href="/help"]'
+      - waitFor: 'main[data-help]'
+      - scan:
+          label: dark
+      - keyboard: { label: dark }

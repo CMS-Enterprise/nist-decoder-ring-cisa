@@ -9,7 +9,8 @@ import {
 } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
-import FamilyColumn, { ZT_STATES } from "./FamilyColumn";
+import ChipLegend from "./ChipLegend";
+import FamilyColumn from "./FamilyColumn";
 import {
   matchesQuery,
   type FilterQuery,
@@ -375,22 +376,7 @@ export default function LayerCakeVisualization({
           </span>
         </h2>
 
-        {/* Legend: the chips' own color and glyph for each state, from the same list. */}
-        <ul className="flex flex-wrap gap-4 text-xs font-medium">
-          {ZT_STATES.map((state) => (
-            <li key={state.status} className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={`inline-flex h-4 w-4 items-center justify-center rounded border text-[9px] ${state.chip}`}
-              >
-                {state.glyph}
-              </span>
-              <span className="text-ink-muted">
-                {state.label ?? product.baselineChipLabel}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <ChipLegend className="flex-wrap gap-4" />
       </div>
 
       {/* Zoom/Pan Canvas */}

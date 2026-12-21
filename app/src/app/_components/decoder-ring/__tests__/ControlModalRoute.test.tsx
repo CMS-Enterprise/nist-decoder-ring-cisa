@@ -58,6 +58,8 @@ const AC_02 = {
 
 const BRIDGE_DATA = {
   version: "NIST SP 800-53 Rev 5",
+  catalogVersion: "800-53r5.2.0",
+  releaseDate: new Date("2025-08-26T14:33:16.000Z"),
   families: [{ id: "AC", name: "Access Control", controls: [AC_02] }],
 };
 

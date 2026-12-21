@@ -91,7 +91,9 @@ beforeAll(() => {
 // A minimal bridge dataset: two families, each with one control. One control is
 // IDENTITY (matches the ?pillar=IDENTITY filter we drive), one is DATA-only.
 const BRIDGE_DATA = {
-  version: "5.2",
+  version: "NIST SP 800-53 Rev 5",
+  catalogVersion: "800-53r5.2.0",
+  releaseDate: new Date("2025-08-26T14:33:16.000Z"),
   families: [
     {
       id: "AC",
@@ -207,6 +209,46 @@ describe("DecoderRing — a withdrawn control opens from search when asked for",
     expect(hit.closest("a")?.getAttribute("href")).toMatch(
       /^\/control\/AC-13(\?|$)/,
     );
+  });
+});
+
+describe("DecoderRing — loaded release", () => {
+  it("names the catalog, its version and release date, with a link to what changed", () => {
+    renderDecoderRing("");
+    const header = screen.getByRole("banner");
+    expect(header).toHaveTextContent(
+      "NIST SP 800-53 Rev 5 · catalog version 800-53r5.2.0 · released 2025-08-26",
+    );
+    expect(
+      within(header).getByRole("link", { name: "What changed" }),
+    ).toHaveAttribute("href", "/changes");
+  });
+
+  it("links to the help page from the header", () => {
+    renderDecoderRing("");
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("href", "/help");
+  });
+
+  it("carries the filters to the help page", () => {
+    renderDecoderRing("?family=AC");
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
+      "href",
+      "/help?family=AC",
+    );
+  });
+
+  it("shows no release line while the catalog loads", () => {
+    mockBridgeQuery = vi.fn(() => ({
+      data: undefined,
+      isLoading: true,
+      error: null,
+    }));
+    renderDecoderRing("");
+    expect(
+      screen.queryByRole("link", { name: "What changed" }),
+    ).not.toBeInTheDocument();
   });
 });
 

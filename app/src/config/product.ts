@@ -1,3 +1,5 @@
+import { REPOSITORY_URL } from "./repository";
+
 /**
  * What the product calls the things it shows.
  *
@@ -116,6 +118,23 @@ export interface ProductConfig {
     /** How an enhancement's list is built from its own references and its base's. */
     enhancement: string;
   };
+  /**
+   * The control modal's "suggest a correction" link: its label, its label while the reader
+   * has text in the modal selected (which the report quotes), its tooltip, where the report
+   * goes, and what its subject starts with. The destination is a `mailto:` address
+   * or an `https:` new-issue form; the shared link builds either. The app sends nothing:
+   * the link opens the reader's own mail client or issue form, prefilled. For an issue
+   * form, `field` is the id of the form field the report fills: a GitHub issue form ignores
+   * `body`.
+   */
+  reportIssue: {
+    linkLabel: string;
+    selectionLabel: string;
+    linkHint: string;
+    destination: string;
+    subjectPrefix: string;
+    field?: string;
+  };
 }
 
 /** The Zero Trust Decoder Ring — the NIST catalog with its own commentary. */
@@ -190,6 +209,18 @@ export const product: ProductConfig = {
       "Inherits from base: this enhancement's statement asks for no frequency, so the base control's frequency is shown for reference. That frequency is organization-defined too.",
   },
   noZtLinksMessage: "No Zero Trust references available",
+  // Reports go to the public repository's issue form, where anyone with a GitHub account
+  // can file one. That repository turns blank issues off, which sends a plain issues/new
+  // link to the template chooser with its title and body dropped, so the link names the
+  // form this repository ships in .github/ISSUE_TEMPLATE/ and fills its `report` field.
+  reportIssue: {
+    linkLabel: "Suggest a correction",
+    selectionLabel: "Correct selected text",
+    linkHint: "Opens a new GitHub issue with this control filled in",
+    destination: `${REPOSITORY_URL}/issues/new?template=mapping-correction.yml`,
+    subjectPrefix: "[Decoder Ring report]",
+    field: "report",
+  },
   ztReferencesInfoLabel: "About these Zero Trust references",
   ztReferencesInfoTitle: "About these Zero Trust references",
   ztReferencesInfoBody: {

@@ -29,7 +29,9 @@ exit behavior, gotchas).
 | `app/prisma/generators/zt-overlay/transform.ts`, `generate.ts` | [README in the folder](../../app/prisma/generators/zt-overlay/README.md) | ✅ documented |
 | `scripts/check-seed-sql.py` | [check-seed-sql.md](./check-seed-sql.md) | ✅ documented |
 | `scripts/refresh-image-digests.sh` | [refresh-image-digests.md](./refresh-image-digests.md) | ✅ documented |
+| `scripts/check-action-pins.py` | [check-action-pins.md](./check-action-pins.md) | ✅ documented |
 | `scripts/scan-base.sh` | [scan-base.md](./scan-base.md) | ✅ documented |
+| `scripts/scan-secrets.sh` | [scan-secrets.md](./scan-secrets.md) | ✅ documented |
 | `scripts/check-rds-bundle.py` | [check-rds-bundle.md](./check-rds-bundle.md) | ✅ documented |
 | `scripts/check-environment.sh` | [docker-environments.md](../architecture/docker-environments.md), which its header names | ✅ documented |
 | `scripts/db-recover.sh`, `db-recover-check.cjs` | [db-recover.md](./db-recover.md) | ✅ documented |

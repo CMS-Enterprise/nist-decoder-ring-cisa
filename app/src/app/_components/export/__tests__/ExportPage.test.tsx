@@ -97,6 +97,22 @@ afterEach(() => {
 });
 
 describe("ExportPage", () => {
+  it("links to the help page", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
+      "href",
+      "/help",
+    );
+  });
+
+  it("carries the filters to the help page", () => {
+    renderPage("?family=AC");
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
+      "href",
+      "/help?family=AC",
+    );
+  });
+
   it("links the download to the export route with the page's own selection", () => {
     renderPage("?family=AC&pick=AC-02&format=docx");
     const href = downloadLink().getAttribute("href")!;

@@ -90,13 +90,13 @@ resource "aws_ecs_task_definition" "seed" {
       image     = "${module.ecr.repository_url}:${var.container_image_tag}"
       essential = true
 
-      # Invokes app/prisma/seed-ecs.ts via the node tsx loader (tsx is a
-      # dev dependency; the seed task image must include it — see the
-      # runner stage of the Dockerfile).
+      # Runs app/prisma/seed-ecs.ts with node itself, which strips its types,
+      # so the image carries no TypeScript loader. An image built before that
+      # change (v0.1.18 and earlier) can't run this command, so apply it with a
+      # container_image_tag that carries the change, and a rollback past it
+      # needs the older ["node", "--import", "tsx", "prisma/seed-ecs.ts"].
       command = [
         "node",
-        "--import",
-        "tsx",
         "prisma/seed-ecs.ts",
       ]
 

@@ -3,482 +3,9 @@
   "@id": "urn:uuid:9f8b5be7-d34e-4110-b02c-6b1fc5e67f5d",
   "author": "ISPG Zero Trust Team",
   "timestamp": "2026-11-06T23:28:57Z",
-  "last_updated": "2026-12-03T05:14:40Z",
-  "version": 6,
+  "last_updated": "2026-12-21T19:51:41Z",
+  "version": 12,
   "statements": [
-    {
-      "vulnerability": {
-        "name": "CVE-2026-107891"
-      },
-      "timestamp": "2026-11-06T23:28:57Z",
-      "products": [
-        {
-          "@id": "pkg:apk/alpine/musl@1.2.5-r12?arch=aarch64&distro=3.22"
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "Nothing in the runner image calls musl's regcomp: of the image's 10 ELF files (node, sharp and libvips, next-swc, esbuild, the Prisma schema engine, libgcc_s, libstdc++, /usr/bin/env and the musl loader that defines it), none imports regcomp, checked with llvm-nm -D --undefined-only. JavaScript regular expressions run on V8's own engine, not musl's."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-102276"
-      },
-      "timestamp": "2026-12-01T19:47:33Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/brace-expansion@5.0.9"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This brace-expansion is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-102278"
-      },
-      "timestamp": "2026-12-01T19:47:33Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/brace-expansion@5.0.9"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This brace-expansion is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-19534"
-      },
-      "timestamp": "2026-12-01T19:47:33Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/undici@6.28.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This undici is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-87018"
-      },
-      "timestamp": "2026-12-01T19:47:33Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/undici@6.28.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This undici is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-109383"
-      },
-      "timestamp": "2026-12-01T19:47:33Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/undici@6.28.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This undici is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-109869"
-      },
-      "timestamp": "2026-12-01T19:47:33Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/undici@6.28.0"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This undici is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-107494"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:apk/alpine/libcrypto3@3.5.9-r2?arch=aarch64&distro=3.22"
-            },
-            {
-              "@id": "pkg:apk/alpine/libssl3@3.5.9-r2?arch=aarch64&distro=3.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "libcrypto3 and libssl3 are the Alpine OpenSSL packages in the build stages' base image (dhi.io/node:24-alpine3.22-dev), and CVE-2026-107494 is in OpenSSL's QUIC stack. Nothing in a build stage uses QUIC: the stages run apk add over HTTPS, then Yarn, prisma generate and next build on node, which carries its own OpenSSL and links neither library (checked with ldd), and Node's QUIC is off unless --experimental-quic is set, which no build step does. The runner stage starts from the runtime base, which scans clean, and copies only what the build produces under /app and the RDS CA bundle, so neither library is in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140234"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140235"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140236"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140238"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140239"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140240"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140241"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140242"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140244"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140245"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140246"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140247"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140248"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140249"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140250"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140251"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
-    {
-      "vulnerability": {
-        "name": "CVE-2026-140252"
-      },
-      "timestamp": "2026-12-02T23:13:35Z",
-      "products": [
-        {
-          "@id": "pkg:oci/node@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a?repository_url=dhi.io%2Fnode",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/tar@7.5.22"
-            }
-          ]
-        }
-      ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_not_in_execute_path",
-      "impact_statement": "This tar is the copy bundled inside the npm CLI that ships with Node in the build stages' base image (dhi.io/node:24-alpine3.22-dev, under /opt/nodejs/node-v24.22.3/lib/node_modules/npm), and no build step runs npm, npx, corepack or node-gyp: the build installs and builds with Yarn 4, it completes with npm's directory deleted from that base, and the runner stage copies nothing from it, so this code is neither run during the build nor present in the image that ships."
-    },
     {
       "vulnerability": {
         "name": "CVE-2026-121707"
@@ -492,6 +19,124 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "effect 3.20.0 is in the runner only through prisma 7.10.1's @prisma/config, which pins it exactly, and CVE-2026-121707 is a ReDoS in the regex Schema.TemplateLiteral compiles. Nothing builds a TemplateLiteral schema: no app code imports effect, @prisma/config 7.10.1 builds its config schema from Struct, String, optional and the like only, and the prisma CLI never calls the TemplateLiteral factory it bundles. The app server, the only process that takes network input, loads neither Prisma's CLI nor its config; the CLI runs only in the migrate task and the build, on the repository's own config file."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-118773"
+      },
+      "timestamp": "2026-12-09T00:56:10Z",
+      "products": [
+        {
+          "@id": "pkg:npm/glob@10.5.0"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "glob 10.5.0 is in the lockfile only through testcontainers, a development dependency the integration tests use, by way of archiver 7 and archiver-utils. CVE-2026-118773 lets an aborted walk keep reading directories, which matters only where a caller bounds a walk over untrusted paths with an abort signal. testcontainers loads archiver on import but calls it only to copy files into a container, which no test does, so no walk runs and no signal is passed; the suite runs on developer machines and in CI against the repository's own files. No image carries glob."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-118764"
+      },
+      "timestamp": "2026-12-09T00:56:10Z",
+      "products": [
+        {
+          "@id": "pkg:npm/minimatch@9.0.9"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "minimatch 9.0.9 is in the lockfile only under glob 10.5.0, through testcontainers, archiver 7 and archiver-utils, development dependencies the integration tests use. CVE-2026-118764 needs an attacker-controlled pattern and CVE-2026-140006 an attacker-controlled string given to escape(). testcontainers loads archiver on import but calls it only to copy files into a container, which no test does, so no pattern or string reaches this copy; the suite runs on developer machines and in CI against the repository's own files. No image carries minimatch."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-140006"
+      },
+      "timestamp": "2026-12-09T00:56:10Z",
+      "products": [
+        {
+          "@id": "pkg:npm/minimatch@9.0.9"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "minimatch 9.0.9 is in the lockfile only under glob 10.5.0, through testcontainers, archiver 7 and archiver-utils, development dependencies the integration tests use. CVE-2026-118764 needs an attacker-controlled pattern and CVE-2026-140006 an attacker-controlled string given to escape(). testcontainers loads archiver on import but calls it only to copy files into a container, which no test does, so no pattern or string reaches this copy; the suite runs on developer machines and in CI against the repository's own files. No image carries minimatch."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
+      },
+      "timestamp": "2026-12-21T19:51:29Z",
+      "products": [
+        {
+          "@id": "pkg:oci/node@sha256:bb39ea2307355238fae1f98e4450cdd20c499823939ef7b7480194b750c221b4?repository_url=dhi.io%2Fnode",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r21?arch=aarch64&distro=3.22"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "This busybox is in the build stages' base image only (dhi.io/node:24-alpine3.22-dev); the runner image installs no busybox and carries no shell or wget. CVE-2026-124747 is in wget's FTP resume. No build step runs wget: no RUN instruction calls wget, curl or an FTP URL, the one remote file, the RDS CA bundle, comes through BuildKit's ADD --checksum, and Yarn fetches packages through Node."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
+      },
+      "timestamp": "2026-12-21T19:51:29Z",
+      "products": [
+        {
+          "@id": "pkg:oci/node@sha256:bb39ea2307355238fae1f98e4450cdd20c499823939ef7b7480194b750c221b4?repository_url=dhi.io%2Fnode",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r21?arch=aarch64&distro=3.22"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "ssl_client is the external TLS helper busybox's wget starts for an HTTPS download, and it is in the build stages' base image only (dhi.io/node:24-alpine3.22-dev); the runner image doesn't carry it. CVE-2026-124747 is in wget's FTP resume. No build step runs wget: no RUN instruction calls wget, curl or an FTP URL, the one remote file, the RDS CA bundle, comes through BuildKit's ADD --checksum, and Yarn fetches packages through Node. So ssl_client never runs either."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-38754"
+      },
+      "timestamp": "2026-12-21T19:51:29Z",
+      "products": [
+        {
+          "@id": "pkg:oci/node@sha256:bb39ea2307355238fae1f98e4450cdd20c499823939ef7b7480194b750c221b4?repository_url=dhi.io%2Fnode",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.37.0-r21?arch=aarch64&distro=3.22"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
+      "impact_statement": "This busybox is in the build stages' base image only (dhi.io/node:24-alpine3.22-dev); the runner image installs no busybox and carries no shell or wget. Its ash is /bin/sh there and runs every RUN instruction, but CVE-2026-38754 needs crafted input to ash's word splitting, and nothing from outside the repository reaches it: the shell runs the Dockerfile's own commands, Yarn, and the install scripts of Prisma's two packages and the app's own postinstall, all committed here or pinned by the lockfile's checksums."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-38754"
+      },
+      "timestamp": "2026-12-21T19:51:29Z",
+      "products": [
+        {
+          "@id": "pkg:oci/node@sha256:bb39ea2307355238fae1f98e4450cdd20c499823939ef7b7480194b750c221b4?repository_url=dhi.io%2Fnode",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.37.0-r21?arch=aarch64&distro=3.22"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "ssl_client is the external TLS helper busybox's wget starts for an HTTPS download, and it is in the build stages' base image only (dhi.io/node:24-alpine3.22-dev); the runner image doesn't carry it. No build step runs wget: no RUN instruction calls wget, curl or an FTP URL, the one remote file, the RDS CA bundle, comes through BuildKit's ADD --checksum, and Yarn fetches packages through Node. So ssl_client never runs."
     }
   ]
 }

@@ -15,8 +15,9 @@
 # What each gate proves:
 #   Code
 #     make ci-check         ESLint and the TypeScript compiler with no errors, every committed
-#                           image tag a version this repository has cut, and every URL in the
-#                           committed seed SQL well formed.
+#                           image tag a version this repository has cut, every URL in the
+#                           committed seed SQL well formed, and every action a workflow uses
+#                           pinned to a commit SHA.
 #     make ci-test          The unit tests, with the coverage floor. They include the
 #                           catalog-boundary tests (the server refuses to serve another
 #                           catalog's vocabulary) and the vocabulary gate over everything
@@ -81,7 +82,7 @@
 #           cache-dependency-path: "app/yarn.lock"
 #       - name: Install dependencies
 #         run: make ci-install
-#       - name: Lint, typecheck, image tags and seed URLs
+#       - name: Lint, typecheck, image tags, seed URLs and action pins
 #         run: make ci-check
 #
 #   test:
@@ -159,6 +160,8 @@
 #           username: ${{ secrets.DHI_USERNAME }}
 #           password: ${{ secrets.DHI_PASSWORD }}
 #       - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+#         with:
+#           version: v0.76.2 # the action installs the latest trivy without one
 #       - name: Scan the image for HIGH and CRITICAL CVEs
 #         run: make container-scan
 #

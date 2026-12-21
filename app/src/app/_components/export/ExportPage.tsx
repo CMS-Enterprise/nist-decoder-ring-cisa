@@ -36,6 +36,7 @@ import { api } from "~/trpc/react";
 import { RateLimited } from "~/trpc/rate-limited";
 import ControlPicker from "./ControlPicker";
 import { STATUS_MESSAGE, useExportDownload } from "./useExportDownload";
+import HelpLink from "~/app/_components/help/HelpLink";
 import ThemeToggle from "~/app/_components/theme/ThemeToggle";
 
 const PAGE_PARSERS = {
@@ -115,7 +116,7 @@ const DOWNLOAD_ON =
 export default function ExportPage() {
   const [state, setState] = useQueryStates(PAGE_PARSERS, OPTIONS);
   const [raw] = useQueryStates(RAW_PARSERS);
-  const { clear } = useDecoderQuery();
+  const { clear, search: filterSearch } = useDecoderQuery();
   const { status, download } = useExportDownload();
   const includeId = useId();
   const { format, ...selection } = state;
@@ -205,6 +206,7 @@ export default function ExportPage() {
           </h1>
           <div className="flex flex-wrap items-center gap-4">
             <ThemeToggle />
+            <HelpLink search={filterSearch} />
             <Link
               href={toDiagram("/", selection)}
               className="text-accent text-sm font-medium hover:underline"

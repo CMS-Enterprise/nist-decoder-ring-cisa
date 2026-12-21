@@ -19,7 +19,7 @@
   "repositoryHost": "github.com/CMS-Enterprise",
   "repositoryVisibility": "public",
   "vcs": "git",
-  "laborHours": 25863.94,
+  "laborHours": 25967.4,
   "reuseFrequency": {
     "forks": 0,
     "clones": 0
@@ -46,8 +46,8 @@
   "SBOM": "https://github.com/CMS-Enterprise/nist-decoder-ring-cisa/network/dependencies",
   "date": {
     "created": "2026-11-04T23:34:12Z",
-    "lastModified": "2026-12-03T17:24:04Z",
-    "metadataLastUpdated": "2026-12-03T17:24:04Z"
+    "lastModified": "2026-12-21T21:54:56Z",
+    "metadataLastUpdated": "2026-12-21T21:54:56Z"
   },
   "tags": [
     "zero-trust",
@@ -76,5 +76,5 @@
   ],
   "maturityModelTier": 3,
   "fismaLevel": "low",
-  "version": "0.1.18"
+  "version": "0.1.19"
 }

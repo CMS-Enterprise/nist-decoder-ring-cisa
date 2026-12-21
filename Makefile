@@ -40,7 +40,7 @@ DEV_DB_URL = postgresql://ztdecoder:ztdecoder_dev_password@localhost:5439/$(DEV_
         setup env-auth-secret dev dev-debug _check-port app-check app-audit app-release seed-ecs-local \
         db-up db-down db-restart db-clean db-reset db-shell db-migrate db-push db-studio db-seed db-seed-check db-ready db-generate _db-ensure _db-guard \
         _stop-app-profiles _compose-build _compose-up _compose-logs _image-file-check \
-        container-build container-up container-down container-clean container-logs container-smoke container-scan container-verify container-debug refresh-image-digests check-rds-bundle scan-base pre-push \
+        container-build container-up container-down container-clean container-logs container-smoke container-scan container-verify container-debug refresh-image-digests check-rds-bundle scan-base scan-secrets check-action-pins pre-push \
         ci-check ci-test ci-prisma-validate ci-check-links check-links check-links-api reference-links-retrieve reference-links-build reference-links zt-reference-links-retrieve zt-reference-links-build zt-reference-links zt-overlay-transform zt-overlay \
         set-version ecr-build ecr-login ecr-push ecr-build-push release-image deploy \
         ecs-run-migrate ecs-run-seed _ecs-run-task ecs-image-check image-scan ecs-tasks-list ecs-scale ecs-redeploy smoke \
@@ -66,9 +66,10 @@ help:
 	@echo "  local-stop            Stop every worktree's dev servers and app containers; the database keeps running"
 	@echo ""
 	@echo "Before you push: what CI runs, and what it cannot"
-	@echo "  pre-push              scan-base, then the code checks: ci-check, ci-test, db-seed-check, ci-prisma-validate"
+	@echo "  pre-push              scan-secrets and scan-base, then the code checks: ci-check, ci-test, db-seed-check, ci-prisma-validate"
+	@echo "  scan-secrets          Scan this branch's history for committed secrets with a pinned gitleaks"
 	@echo "  scan-base             Scan the Dockerfile's pinned base images against trivy.yaml; builds nothing"
-	@echo "  ci-check              Lint, typecheck, the committed image tags and the seed's URL format"
+	@echo "  ci-check              Lint, typecheck, the committed image tags, the seed's URL format and the workflows' action pins"
 	@echo "  ci-test               The unit and Python tests, with the coverage floor"
 	@echo "  test-integration      The integration suite, against a throwaway Postgres"
 	@echo "  test-matrix           Every test area in docs/testing.md, each without the coverage floor"
@@ -171,7 +172,7 @@ _compose-logs:
 # runner has no shell). IMAGE=<docker ref>.
 _image-file-check:
 	@docker run --rm --platform linux/arm64 --entrypoint node $(IMAGE) \
-		-e "const fs=require('fs');['prisma.config.ts','prisma/schema.prisma','entrypoint.mjs','node_modules/.bin/prisma','node_modules/.bin/tsx','prisma/seed-ecs.ts','prisma/catalog-dir.ts','prisma/seed-progress.ts','prisma/seed-sql/nist-800-53/00-cleanup.sql'].forEach(f=>fs.accessSync('/app/'+f));const extra=['prisma/sources','prisma/generators'].filter(f=>fs.existsSync('/app/'+f));if(extra.length){console.error('❌ Build-time inputs in the image: '+extra.join(', '));process.exit(1)}console.log('✅ All required runtime files present, and no build-time inputs')"
+		-e "const fs=require('fs');['prisma.config.ts','prisma/schema.prisma','entrypoint.mjs','node_modules/.bin/prisma','prisma/seed-ecs.ts','prisma/catalog-dir.ts','prisma/seed-progress.ts','prisma/seed-sql/nist-800-53/00-cleanup.sql'].forEach(f=>fs.accessSync('/app/'+f));const extra=['prisma/sources','prisma/generators'].filter(f=>fs.existsSync('/app/'+f));if(extra.length){console.error('❌ Build-time inputs in the image: '+extra.join(', '));process.exit(1)}const all=fs.readdirSync('/app/node_modules',{recursive:true});const gone=all.filter(f=>/(^|\\/node_modules\\/)(tsx|sharp|@img|@electric-sql\\/pglite|@next\\/swc-[^\\/]+)$$/.test(f)&&fs.statSync('/app/node_modules/'+f).isDirectory()).map(f=>'node_modules/'+f);const stray=all.filter(f=>/\\.(map|d\\.[cm]?ts)$$/.test(f));if(gone.length||stray.length){console.error('❌ The Dockerfile deletes these from the runner, and they are back: '+gone.concat(stray.slice(0,5)).join(', ')+(stray.length>5?' and '+(stray.length-5)+' more maps or type declarations':''));process.exit(1)}console.log('✅ All required runtime files present, no build-time inputs, and none of what the Dockerfile deletes')"
 
 # Re-pin the Dockerfile's dhi.io base images to the digest each tag points at
 # today. A manual update that needs DHI login credentials (`docker login dhi.io`
@@ -239,11 +240,20 @@ container-scan: _require-trivy check-docker
 	@echo "🔍 Scanning ztdr:scan-cve against trivy.yaml..."
 	$(TRIVY_SCAN) ztdr:scan-cve
 
-# Scan every base image the Dockerfile pins by digest against trivy.yaml, in seconds and
-# without a build; a finding in any of them, build stages' included, fails the run.
+# Scan every base image the Dockerfile pins by digest against trivy.yaml: its OS packages as
+# pinned, its language packages in the stage built directly on it, so what that stage removes
+# is not counted. Only those stages are built, not the app; a finding in any base, build
+# stages' included, fails the run.
 # Needs `docker login dhi.io`, as a build does. See docs/scripts/scan-base.md.
-scan-base: _require-trivy
+scan-base: _require-trivy check-docker
 	@./scripts/scan-base.sh Dockerfile
+
+# Scan every commit reachable from HEAD for secrets, with gitleaks' default rules and those in
+# .github/.gitleaks.toml. The script fetches gitleaks at a pinned version and checks it against
+# a pinned SHA-256 on first use. The Check for Secrets workflow runs this target. See
+# docs/scripts/scan-secrets.md.
+scan-secrets:
+	@./scripts/scan-secrets.sh
 
 # Build the runner locally and verify it carries every required runtime file.
 container-verify: check-docker
@@ -795,7 +805,7 @@ ecs-redeploy: _require-env
 seed-ecs-local:
 	@echo "🧪 Running seed-ecs.ts against local dev DB (localhost:5439)..."
 	@cd app && DATABASE_URL="$(DEV_DB_URL)?sslmode=disable" \
-		SEED_CATALOG=$(CATALOG) yarn tsx prisma/seed-ecs.ts
+		SEED_CATALOG=$(CATALOG) node prisma/seed-ecs.ts
 	@echo "✅ seed-ecs.ts completed against local dev DB"
 
 # ============================================
@@ -1029,16 +1039,23 @@ app-audit:
 # ============================================
 
 # Lint + typecheck (app-check, the definition lives there, once), the committed image tags
-# (check-version) and the URL format of the committed seed (ci-check-links). All offline.
-ci-check: app-check check-version ci-check-links
+# (check-version), the URL format of the committed seed (ci-check-links) and the workflows'
+# action pins (check-action-pins). All offline.
+ci-check: app-check check-version ci-check-links check-action-pins
 
-# Before pushing a branch: scan-base, the one check a CI runner cannot run without a dhi.io
-# login, then the code checks, each through its own target: ci-check, ci-test and
+# Every action a workflow under .github uses, commented-out ones included, is pinned to a full
+# commit SHA with a comment naming its release. See docs/scripts/check-action-pins.md.
+check-action-pins:
+	@python3 -I scripts/check-action-pins.py .github
+
+# Before pushing a branch: scan-secrets, so a committed secret is found before it reaches a
+# remote; scan-base, the one check a CI runner cannot run without a dhi.io login; then the
+# code checks, each through its own target: ci-check, ci-test and
 # db-seed-check (the code gates in .github/workflows-export/gates.yml) and
 # ci-prisma-validate. Left out: test-integration, which needs Docker and minutes, and
 # container-scan, a full image build that ecr-build-push runs before anything ships.
-pre-push: scan-base ci-check ci-test db-seed-check ci-prisma-validate
-	@echo "✅ pre-push: the code checks pass, and every pinned base image passes the scan"
+pre-push: scan-secrets scan-base ci-check ci-test db-seed-check ci-prisma-validate
+	@echo "✅ pre-push: no secrets in the branch's history, every pinned base image passes the scan, and the code checks pass"
 
 # Dependency installs for CI, so every workflow step is a make target and the
 # raw package-manager invocation lives in exactly one place.
@@ -1074,7 +1091,7 @@ ci-test-js:
 PYTEST_VENV    := $(CURDIR)/.venv
 PYTEST_VENV_PY := $(PYTEST_VENV)/bin/python
 # Every pytest suite under scripts/. A test area narrows it to its own file.
-PYTEST_FILES   ?= test_check_seed_sql.py test_check_rds_bundle.py test_shell_scripts.py
+PYTEST_FILES   ?= test_check_seed_sql.py test_check_rds_bundle.py test_shell_scripts.py test_check_action_pins.py
 
 ci-test-python:
 	@command -v python3 >/dev/null || { echo "python3 not found"; exit 1; }

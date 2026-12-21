@@ -11,7 +11,7 @@
  *  3. Exec whatever argv was passed (Docker CMD or ECS command override):
  *       - Default app boot: ENTRYPOINT + CMD ["node", "server.js"].
  *       - Migration task:   ECS command override ["node", "node_modules/.bin/prisma", "migrate", "deploy"].
- *       - Seed task:        ECS command override ["node", "--import", "tsx", "prisma/seed-ecs.ts"].
+ *       - Seed task:        ECS command override ["node", "prisma/seed-ecs.ts"].
  *
  * Why a node-based entrypoint and not a shell wrapper?
  *   Docker Hardened Images ship no shell, so a bash entrypoint doesn't

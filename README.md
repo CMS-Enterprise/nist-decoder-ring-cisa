@@ -6,6 +6,8 @@ This repository hosts the Zero Trust Decoder Ring, an open-source, three-tier we
 
 Open any control to read the catalog's own statement and discussion beside the Zero Trust pillars, functions and maturity stages it supports, with the guidance and references for each stage.
 
+There is no hosted public instance of the Decoder Ring. Each release is built to run locally, the same way on any machine: [Quick start](#quick-start) sets it up, and [Run it locally](#run-it-locally) covers the ways to run it. If a public instance is launched, its address becomes this repository's website link.
+
 ## What it does
 
 - **Shows the whole catalog at once.** A "layer cake" of the 20 control families and their 300 base controls, each chip coloured by where its Zero Trust mapping sits: on the base control, on the base and its enhancements, only on its enhancements, or nowhere.
@@ -36,7 +38,7 @@ NIST SP 800-53 says what a system must do; the CISA Zero Trust Maturity Model de
 
 ## Quick start
 
-You need Node.js 24 or later, Docker (running), Make, Python 3, and Yarn 1.22.5 or later or Corepack (`corepack enable`). Either runs the Yarn 4 release committed under `app/.yarn/releases`. The two containers and `make pre-push` build on, or scan, Docker Hardened Images, so they need `docker login dhi.io` once, with a Docker account; `make pre-push` also needs Trivy.
+You need Node.js 24 or later, Docker (running), Make, Python 3, and Yarn 1.22.5 or later or Corepack (`corepack enable`). Either runs the Yarn 4 release committed under `app/.yarn/releases`. The two containers and `make pre-push` build on, or scan, Docker Hardened Images, so they need `docker login dhi.io` once, with a Docker account; `make pre-push` also needs Trivy, and network access the first time, to fetch the pinned gitleaks its secret scan runs.
 
 ```bash
 git clone <this repository's URL>
@@ -66,7 +68,7 @@ The app runs four ways locally: the dev server and its inspector variant on your
 ## Everyday commands
 
 ```bash
-make pre-push          # the base-image scan, then lint, typecheck, unit tests with the coverage floor, and the seed and schema checks
+make pre-push          # the secret and base-image scans, then lint, typecheck, unit tests with the coverage floor, and the seed and schema checks
 make test-integration  # the integration suite, against a throwaway Postgres
 make test-browser      # the browser flows, accessibility scan and HTTP checks, against the built app
 make db-reset          # drop this checkout's local database and rebuild it from the migrations and seed

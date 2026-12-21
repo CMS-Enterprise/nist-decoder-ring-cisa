@@ -14,12 +14,9 @@
     "noUncheckedIndexedAccess": true,
     "checkJs": true,
     /* Bundled projects */
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "ES2022"
-    ],
+    "lib": ["dom", "dom.iterable", "ES2022"],
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -30,14 +27,10 @@
     ],
     "incremental": true,
     /* Vitest globals (describe, it, expect) */
-    "types": [
-      "vitest/globals"
-    ],
+    "types": ["vitest/globals"],
     /* Path Aliases (paths resolve relative to this tsconfig; baseUrl removed — deprecated in TS 6) */
     "paths": {
-      "~/*": [
-        "./src/*"
-      ]
+      "~/*": ["./src/*"]
     }
   },
   "include": [
@@ -49,10 +42,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": [
-    "node_modules",
-    "generated",
-    "coverage",
-    ".yarn"
-  ]
+  "exclude": ["node_modules", "generated", "coverage", ".yarn"]
 }

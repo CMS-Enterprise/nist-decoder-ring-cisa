@@ -50,14 +50,11 @@ The README's [Coding Style and Linters](./README.md#coding-style-and-linters) li
 
 Open an issue with one of the repository's forms: Bug Report, Feature Request or Documentation Request. An Epic form groups related issues, and blank issues are turned off. A bug report asks for a description, the steps to reproduce it, the expected and the actual behavior, and the environment. Do not report a security issue in an issue: follow [SECURITY.md](./SECURITY.md).
 
+The maintainers track the project's work in GitHub issues and pull requests, and use no other tracker, such as Jira.
+
 ### Writing Pull Requests
 
-Open the pull request against `main`. Its template asks for:
-
-- a title of the form `module-name: One line description of your change`, under 72 characters, in the active voice and the present tense
-- the Problem, and the Solution
-- the Result
-- a Test Plan, naming the gates you ran and their result
+Open the pull request against `main` and fill in its [template](.github/PULL_REQUEST_TEMPLATE.md); its comments say what each section needs.
 
 ## Before you open a pull request
 
@@ -67,13 +64,14 @@ Run the gates from the repository root. Each is a `make` target, so it runs the 
 make app-check       # ESLint and the TypeScript compiler
 make ci-test         # unit tests with the coverage floor, the Python checkers' and shell scripts' tests, and the vocabulary gate
 make db-seed-check   # the seed checks, against the seed SQL committed
+make scan-secrets    # committed secrets in the branch's history, with a pinned gitleaks
 ```
 
 To run one test area on its own, or all of them with `make test-matrix`, see [docs/testing.md](./docs/testing.md). It also says where a new test belongs.
 
 A change to the Dockerfile or the image also runs `make container-build`, `make container-verify` and `make container-scan`. The base images come from `dhi.io` (Docker Hardened Images), which needs a login; this repository holds none, so those gates need your own `dhi.io` access.
 
-The repository runs no CI of its own. The gates are written out, commented, in [`.github/workflows-export/gates.yml`](./.github/workflows-export/gates.yml), where Actions does not run them; to run them in a fork's CI, move the file into `.github/workflows/` and follow its header.
+The repository runs no CI of its own. The gates are written out, commented, in [`.github/workflows-export/gates.yml`](./.github/workflows-export/gates.yml) and the secret scan in [`.github/workflows-export/gitleaks.yml`](./.github/workflows-export/gitleaks.yml), where Actions does not run them; to run them in a fork's CI, move the files into `.github/workflows/` and follow their headers.
 
 ## Conventions
 

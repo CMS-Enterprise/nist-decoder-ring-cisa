@@ -1,0 +1,28 @@
+name: Mapping Correction
+description: Report a control whose text, mapping or references look wrong
+title: "[Decoder Ring report] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The app's "Suggest a correction" link opens this form with the control's details filled in. Say what looks wrong; the details below tell the team which control, tab and catalog version you were reading.
+
+  - type: textarea
+    id: what-looks-wrong
+    attributes:
+      label: What looks wrong?
+      description: What you expected to see, and what the app shows instead.
+      placeholder: The mapping lists this control under the Identity pillar, but its statement is about...
+    validations:
+      required: true
+
+  # The app fills this field by its id, `report`, from the link's query. Renaming the id
+  # breaks every link already in readers' hands; app/src/config/__tests__/product.test.ts
+  # pins it.
+  - type: textarea
+    id: report
+    attributes:
+      label: Control details
+      description: Filled in by the app. Leave it as it is.
+    validations:
+      required: false

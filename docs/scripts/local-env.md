@@ -37,6 +37,7 @@ Manages the local Postgres container that every checkout and worktree shares (`z
 
 ## Notes
 
-- `status` and `stop` need git 2.31 or later, `ps`, and `lsof` or `ss`. Both listers are used where both exist; on Ubuntu under WSL2, `lsof` has been seen to miss the Next.js dev server's listener while `ss` lists it.
+- The repository root is the folder above `scripts/`, wherever that sits and through any symlink to the script or its folder, so a release extracted without git, or into a folder inside another checkout, reads its own `app/.env`. Where that folder has no `.git` of its own, git is not asked, `status` lists no worktrees and `stop` counts only processes and containers under it as this repository's.
+- In a git checkout, every subcommand needs git 2.31 or later; a release without git needs no git. `status` and `stop` also need `ps`, and `lsof` or `ss`. Both listers are used where both exist; on Ubuntu under WSL2, `lsof` has been seen to miss the Next.js dev server's listener while `ss` lists it.
 - `stop` reaches every worktree of this repository, not only the one it runs from.
 - Its tests are in `scripts/test_shell_scripts.py`, run by `make test-scripts`.

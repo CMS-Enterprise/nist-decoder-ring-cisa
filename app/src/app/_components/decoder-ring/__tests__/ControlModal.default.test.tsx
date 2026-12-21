@@ -2048,11 +2048,16 @@ describe("ControlModal — enhancement references inherit the base's", () => {
       citation: "FIPS 201",
     },
   ];
-  // The reference links, without the export menu's "More options…".
+  // The reference links, without the export menu's "More options…" or the report link,
+  // which on this line also goes to an https address.
   const referenceLinks = () =>
     screen
       .getAllByRole("link")
-      .filter((a) => a.getAttribute("href")?.startsWith("https://"));
+      .filter(
+        (a) =>
+          a.getAttribute("href")?.startsWith("https://") &&
+          !a.hasAttribute("data-report-issue"),
+      );
   const renderOn = (enhLinks: ControlDetail["nistLinks"]) => {
     const enh = makeDetail({
       id: "IA-13(03)",
@@ -2651,5 +2656,142 @@ describe("WithdrawnZTPane", () => {
     expect(
       screen.getByText("A withdrawn control carries none."),
     ).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Suggest a correction
+// ---------------------------------------------------------------------------
+
+describe("ControlModal — suggest a correction", () => {
+  /** The modal's report link, the pill in the control's header. */
+  const reportLink = () =>
+    document.querySelector<HTMLAnchorElement>("[data-report-issue]")!;
+
+  /** The decoded report in the link's address: the issue form field this line fills. */
+  function reportBody(): string {
+    const href = reportLink().getAttribute("href")!;
+    return new URLSearchParams(href.slice(href.indexOf("?") + 1)).get(
+      product.reportIssue.field ?? "body",
+    )!;
+  }
+
+  it("sits in the control's header, once, and reports the tab shown", () => {
+    mockUseQuery = vi.fn().mockReturnValue({
+      data: makeQueryResponse({ rowId: "ctrl_ac-02_r520" }),
+      isLoading: false,
+    });
+    render(
+      <ControlModal
+        control={makeControl()}
+        nistVersion="NIST SP 800-53 Rev 5"
+        onClose={vi.fn()}
+      />,
+    );
+    const links = document.querySelectorAll("[data-report-issue]");
+    expect(links).toHaveLength(1);
+    const link = links[0]!;
+    expect(link).toHaveTextContent(product.reportIssue.linkLabel);
+    expect(
+      link.closest(`[data-report-section="${product.controlPaneHeading}"]`),
+    ).not.toBeNull();
+    const body = reportBody();
+    expect(body).toContain("Control: AC-02 Account Management");
+    expect(body).toContain("OSCAL ID: ac-2");
+    expect(body).toContain("Catalog version: NIST SP 800-53 Rev 5");
+    expect(body).toContain("Type: Base control");
+    expect(body).toContain("Database ID: ctrl_ac-02_r520");
+    expect(body).toContain("Where: Control modal, base tab");
+    expect(body).not.toContain("Status:");
+  });
+
+  it("reports the enhancement whose tab is open", () => {
+    mockUseQuery = vi.fn().mockReturnValue({
+      data: makeQueryResponse({}, [
+        makeDetail({
+          id: "AC-02(01)",
+          rowId: "ctrl_ac-02_01__r520",
+          name: "Automated System Account Management",
+        }),
+      ]),
+      isLoading: false,
+    });
+    render(
+      <ControlModal
+        control={makeControl()}
+        nistVersion="NIST SP 800-53 Rev 5"
+        onClose={vi.fn()}
+      />,
+      { searchParams: "?enh=01" },
+    );
+    const body = reportBody();
+    expect(body).toContain(
+      "Control: AC-02(01) Automated System Account Management",
+    );
+    expect(body).toContain("OSCAL ID: ac-2.1");
+    expect(body).toContain("Database ID: ctrl_ac-02_01__r520");
+    expect(body).toContain("Type: Enhancement (01) of AC-02");
+    expect(body).toContain("Where: Control modal, (01) tab");
+  });
+
+  it("says a withdrawn enhancement is withdrawn", () => {
+    mockUseQuery = vi.fn().mockReturnValue({
+      data: makeQueryResponse({}, [
+        makeDetail({
+          id: "AC-02(10)",
+          name: "Shared and Group Account Credential Change",
+          catalogStatus: "withdrawn",
+        }),
+      ]),
+      isLoading: false,
+    });
+    render(
+      <ControlModal
+        control={makeControl()}
+        nistVersion="NIST SP 800-53 Rev 5"
+        onClose={vi.fn()}
+      />,
+      { searchParams: "?enh=10" },
+    );
+    expect(reportBody()).toContain(
+      "Type: Enhancement (10) of AC-02\nStatus: Withdrawn\n",
+    );
+  });
+
+  it("reports from the control the cake passed while the detail loads", () => {
+    render(<ControlModal control={makeControl()} onClose={vi.fn()} />);
+    const body = reportBody();
+    expect(body).toContain("Control: AC-02 Account Management");
+    expect(body).toContain("OSCAL ID: ac-2");
+    expect(body).toContain(`Catalog version: ${product.catalogFallbackLabel}`);
+    // The row id comes with the detail, so until then it is not known.
+    expect(body).toContain("Database ID: unknown");
+  });
+
+  it("names the section the selected text came from", () => {
+    mockUseQuery = vi.fn().mockReturnValue({
+      data: makeQueryResponse({ discussion: "Review accounts yearly." }),
+      isLoading: false,
+    });
+    render(
+      <ControlModal
+        control={makeControl()}
+        nistVersion="NIST SP 800-53 Rev 5"
+        onClose={vi.fn()}
+      />,
+    );
+    const range = document.createRange();
+    range.selectNodeContents(screen.getByText("Review accounts yearly."));
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    const link = reportLink();
+    // Keep jsdom from following the link once the handler has set it.
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    window.getSelection()!.removeAllRanges();
+    // An issue form renders Markdown, so the quote is fenced.
+    expect(reportBody()).toContain(
+      `Selected text (${product.discussionHeading}):\n\`\`\`\nReview accounts yearly.\n\`\`\``,
+    );
   });
 });

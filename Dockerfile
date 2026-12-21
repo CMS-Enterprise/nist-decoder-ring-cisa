@@ -8,12 +8,19 @@
 # - SLSA Level 3 provenance
 # - Apache 2.0 license (free for open source)
 # Reference: https://docs.docker.com/dhi/migration/examples/node/
-FROM dhi.io/node:24-alpine3.22-dev@sha256:929f977d82fca2170dfe67498ef50473aab751bafd47064a843c40e045987c1a AS base
+FROM dhi.io/node:24-alpine3.22-dev@sha256:bb39ea2307355238fae1f98e4450cdd20c499823939ef7b7480194b750c221b4 AS base
 
-# Install libc6-compat for Prisma's Rust query engine binaries.
-# schema.prisma pins explicit linux-musl-openssl-3.0.x and
-# linux-musl-arm64-openssl-3.0.x targets — no OpenSSL detection path.
-RUN apk add --no-cache libc6-compat
+# Remove the package managers bundled with Node: npm and npx, and corepack with its
+# pnpm and yarn shims. Nothing here runs them. Builds use the standalone Yarn 1 under
+# /opt/yarn, which hands off to the Yarn 4 release committed under app/.yarn/releases.
+# Leaving them in carries every advisory against npm's bundled packages into the
+# build. A step that calls one of them now fails the build. `make scan-base` scans
+# language packages in this stage, not in the pinned base, so the removal is what it
+# measures.
+RUN set -e; node_dir=$(echo /opt/nodejs/node-v*); \
+    rm -rf "$node_dir/lib/node_modules/npm" "$node_dir/lib/node_modules/corepack"; \
+    for tool in npm npx corepack pnpm pnpx yarn yarnpkg; do rm -f "$node_dir/bin/$tool"; done; \
+    for tool in npm npx corepack pnpm pnpx; do rm -f "/usr/local/bin/$tool"; done
 
 WORKDIR /app
 
@@ -91,11 +98,28 @@ RUN yarn build
 # declared in `dependencies`:
 #   - app server:   next runtime, @prisma/client, @prisma/adapter-pg, pg
 #   - migrate task: prisma CLI (node_modules/.bin/prisma)
-#   - seed task:    tsx (node_modules/.bin/tsx), pg
+#   - seed task:    pg; node runs prisma/seed-ecs.ts itself, stripping its types
 #   - entrypoint:   @aws-sdk/client-secrets-manager
+#
+# Then it deletes what none of those paths loads, so it doesn't ship:
+#   - source maps and type declarations, which Node never reads at run time and Next's own
+#     standalone tracing leaves out;
+#   - Next's SWC compiler (@next/swc-*), used only by `next build`;
+#   - sharp and its libvips binaries (sharp, @img), which only Next's image optimizer loads. The
+#     app serves images unoptimized, and next.config.js keeps them out of the standalone server;
+#   - the embedded Postgres behind `prisma dev` (@electric-sql/pglite). Prisma's CLI loads
+#     parts of Studio (@prisma/studio-core) and of `prisma dev` (@prisma/dev) every time it
+#     starts, `migrate deploy` included, so those two stay; it never loads pglite for a deploy.
+# Deleting named paths, rather than copying chosen packages, keeps an upgrade that moves a
+# transitive dependency from breaking the runner (see the runner stage). _image-file-check fails
+# the build if any of them comes back.
 FROM builder AS prod-deps
 RUN --mount=type=cache,id=yarn-berry,target=/root/.yarn/berry \
     yarn workspaces focus --all --production
+RUN find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \) -delete && \
+    find ./node_modules -type d \( -path '*/node_modules/@next/swc-*' -o -path '*/node_modules/sharp' \
+      -o -path '*/node_modules/@img' -o -path '*/node_modules/@electric-sql/pglite' \) \
+      -prune -exec rm -rf {} +
 
 # ============================================
 # Development stage - full dev environment with shell
@@ -134,8 +158,13 @@ CMD ["yarn", "dev"]
 # ============================================
 # Runner stage - production runtime
 # ============================================
-# Using minimal DHI runtime image (no dev tools, NO SHELL for security)
-FROM dhi.io/node:24-alpine3.22@sha256:43062ab11a8f3ab335f6de62a24dd94e313a94ee9585a537607b2a420bbe7da3 AS runner
+# Using minimal DHI runtime image (no dev tools, NO SHELL for security).
+# runtime-base adds nothing to it. `make scan-base` builds the stage directly on
+# each pinned base to scan its language packages, and this one lets it do that
+# for the runtime base without building the app.
+FROM dhi.io/node:24-alpine3.22@sha256:7315a3846b9962a8d0ae329259ef7b5987d36fb51dd8ee436c99e9f3da042a5c AS runtime-base
+
+FROM runtime-base AS runner
 
 # Note: Cannot RUN commands here - no shell in hardened image!
 # DHI minimal image includes necessary runtime libraries for Node.js and Prisma.
@@ -194,7 +223,7 @@ COPY --from=builder --chown=node:node /rds-global-bundle.pem /etc/ssl/rds-global
 # win without that fragility.
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 
-# Entrypoint source (the aws-sdk / prisma / tsx deps come in via the
+# Entrypoint source (the aws-sdk and prisma deps come in via the
 # node_modules copy above).
 COPY --from=builder --chown=node:node /app/entrypoint.mjs ./entrypoint.mjs
 

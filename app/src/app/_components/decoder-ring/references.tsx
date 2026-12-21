@@ -201,6 +201,7 @@ export function ReferenceLinks({
   base = null,
   emptyMessage,
   info,
+  reportSection = "References",
 }: {
   /** The control's own references. */
   links: RenderedLink[];
@@ -209,6 +210,8 @@ export function ReferenceLinks({
   emptyMessage: string;
   /** When given, the header carries an "i" toggle that opens this explainer. */
   info?: ReferencesInfo;
+  /** The section a reader's report names for text selected here; each pane has its own. */
+  reportSection?: string;
 }) {
   // The list, the chip and the explainer's enhancement sentence all follow from `base`, so a
   // pane cannot show inherited references without saying which are the enhancement's own.
@@ -225,7 +228,7 @@ export function ReferenceLinks({
   };
   const groups = groupByHost(given);
   return (
-    <div className="mt-5">
+    <div className="mt-5" data-report-section={reportSection}>
       <h4 className="text-ink-muted mb-3 flex items-center gap-1.5 text-xs font-bold uppercase">
         <span>References</span>
         {explainer && <InfoToggle info={explainer} />}

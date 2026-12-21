@@ -52,9 +52,9 @@ Three more are reached from these rather than opened from the cake: AC-13 from A
 
 ## 4. SI-02: references, an enhancement's own frequency, and what is new
 
-**Open SI-02.** The catalog References pane lists 8 in two containers, **doi.org (7)** and **whitehouse.gov (1)**; the Zero Trust References pane lists 2, **cisa.gov (1)** and **whitehouse.gov (1)**. The Frequency row reads **No frequency parameter**: SI-02's own statement asks for none.
+**Open SI-02.** The catalog References pane lists 8 in two containers, **doi.org (7)** and **whitehouse.gov (1)**; the Zero Trust References pane lists 3, **cisa.gov (1)**, **pages.nist.gov (1)** and **whitehouse.gov (1)**. The pages.nist.gov entry is NIST's SP 1800-35 control mapping, a spreadsheet, so its title says a click downloads an Excel workbook. The Frequency row reads **No frequency parameter**: SI-02's own statement asks for none.
 
-**Select SI-02(02).** The Frequency row now shows the enhancement's own organization-defined frequency. The Zero Trust References pane lists 4, three of them with the **Enhancement-specific** chip: **cisa.gov (3): 3 enhancement references** and **whitehouse.gov (1): 1 base reference**. One of SI-02(02)'s three is also SI-02's, and it appears once, as the enhancement's own. The catalog pane lists SI-02's 8 unchipped: SI-02(02) cites nothing of its own there, which is the catalog's usual shape.
+**Select SI-02(02).** The Frequency row now shows the enhancement's own organization-defined frequency. The Zero Trust References pane lists 5, three of them with the **Enhancement-specific** chip: **cisa.gov (3): 3 enhancement references**, **pages.nist.gov (1): 1 base reference** and **whitehouse.gov (1): 1 base reference**. One of SI-02(02)'s three is also SI-02's, and it appears once, as the enhancement's own. The catalog pane lists SI-02's 8 unchipped: SI-02(02) cites nothing of its own there, which is the catalog's usual shape.
 
 **Select SI-02(07).** Its tab carries **new**, and the header shows **New in 5.2.0**: the release added it. **Select 1 withdrawn, then SI-02(01):** **Incorporated into PL-09.**
 

@@ -7,6 +7,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import { TRPCReactProvider } from "~/trpc/react";
 import { themeScript } from "~/app/_components/theme/theme";
+import ThemeBackstop from "~/app/_components/theme/ThemeBackstop";
 import { product } from "~/config/product";
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
+        <ThemeBackstop />
         <NuqsAdapter>
           <TRPCReactProvider>
             {children}

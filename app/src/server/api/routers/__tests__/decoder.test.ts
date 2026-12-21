@@ -18,7 +18,7 @@ interface MockDb {
   nistControl: { findFirst: Mock; findMany: Mock };
   zTMMGuidance: { findMany: Mock };
   dataSource: { findFirst: Mock };
-  controlLineage: { findFirst: Mock };
+  controlLineage: { findFirst: Mock; findMany: Mock };
 }
 
 const { mockDb } = vi.hoisted(() => ({
@@ -38,6 +38,7 @@ const { mockDb } = vi.hoisted(() => ({
     },
     controlLineage: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
   } satisfies MockDb,
 }));
@@ -116,6 +117,145 @@ beforeEach(() => {
 });
 
 // ========================== getActiveVersion ===============================
+
+describe("decoder.getReleaseChanges", () => {
+  beforeEach(() => {
+    mockDb.nistVersion.findFirst.mockResolvedValue(ACTIVE_VERSION);
+  });
+
+  it("returns the release delta and every withdrawn control with its successors", async () => {
+    mockDb.controlLineage.findMany.mockResolvedValue([
+      { controlNumber: "SA-24", kind: "ADDED", sinceRelease: "5.1.1+u4" },
+      { controlNumber: "XY-01", kind: "DROPPED", sinceRelease: "5.1.1+u4" },
+    ]);
+    mockDb.nistControl.findMany.mockResolvedValue([
+      {
+        controlNumber: "AC-02(10)",
+        lineage: [
+          {
+            kind: "INCORPORATED_INTO",
+            relatedControlNumber: "AC-02",
+            relatedPartOscalId: "ac-2_smt.k",
+          },
+        ],
+      },
+      {
+        controlNumber: "SA-12",
+        lineage: [
+          {
+            kind: "INCORPORATED_INTO",
+            relatedControlNumber: "SR",
+            relatedPartOscalId: null,
+          },
+        ],
+      },
+      {
+        controlNumber: "AC-02(02)",
+        lineage: [
+          {
+            kind: "MOVED_TO",
+            relatedControlNumber: "AC-02(03)",
+            relatedPartOscalId: null,
+          },
+        ],
+      },
+      { controlNumber: "SC-42(03)", lineage: [] },
+    ]);
+
+    expect(await caller().decoder.getReleaseChanges()).toEqual({
+      catalog: ACTIVE_VERSION.displayLabel,
+      catalogVersion: ACTIVE_VERSION.version,
+      releaseDate: ACTIVE_VERSION.releaseDate,
+      previousRelease: "5.1.1+u4",
+      added: ["SA-24"],
+      dropped: ["XY-01"],
+      withdrawn: [
+        {
+          controlNumber: "AC-02(10)",
+          successors: [
+            {
+              controlNumber: "AC-02",
+              kind: "incorporated-into",
+              family: false,
+              part: "ac-2_smt.k",
+            },
+          ],
+        },
+        {
+          controlNumber: "SA-12",
+          successors: [
+            {
+              controlNumber: "SR",
+              kind: "incorporated-into",
+              family: true,
+              part: null,
+            },
+          ],
+        },
+        {
+          controlNumber: "AC-02(02)",
+          successors: [
+            {
+              controlNumber: "AC-02(03)",
+              kind: "moved-to",
+              family: false,
+              part: null,
+            },
+          ],
+        },
+        { controlNumber: "SC-42(03)", successors: [] },
+      ],
+    });
+    expect(mockDb.controlLineage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          nistVersionId: ACTIVE_VERSION.id,
+          kind: { in: ["ADDED", "DROPPED"] },
+        },
+      }),
+    );
+    expect(mockDb.nistControl.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { nistVersionId: ACTIVE_VERSION.id, status: "WITHDRAWN" },
+      }),
+    );
+  });
+
+  it("keeps rows against another release out of the comparison", async () => {
+    mockDb.controlLineage.findMany.mockResolvedValue([
+      { controlNumber: "SA-24", kind: "ADDED", sinceRelease: "5.1.1+u4" },
+      { controlNumber: "SI-02(07)", kind: "ADDED", sinceRelease: "5.1.0" },
+      { controlNumber: "XY-01", kind: "DROPPED", sinceRelease: "5.1.0" },
+    ]);
+    mockDb.nistControl.findMany.mockResolvedValue([]);
+
+    expect(await caller().decoder.getReleaseChanges()).toMatchObject({
+      previousRelease: "5.1.1+u4",
+      added: ["SA-24"],
+      dropped: [],
+    });
+  });
+
+  it("has no previous release when the release records no delta", async () => {
+    mockDb.controlLineage.findMany.mockResolvedValue([]);
+    mockDb.nistControl.findMany.mockResolvedValue([]);
+
+    expect(await caller().decoder.getReleaseChanges()).toMatchObject({
+      previousRelease: null,
+      added: [],
+      dropped: [],
+      withdrawn: [],
+    });
+  });
+
+  it("throws when no active version exists", async () => {
+    mockDb.nistVersion.findFirst.mockResolvedValue(null);
+
+    await expect(caller().decoder.getReleaseChanges()).rejects.toThrow(
+      "No active catalog version found",
+    );
+  });
+});
 
 describe("decoder.getActiveVersion", () => {
   it("returns the active catalog version", async () => {
@@ -428,6 +568,8 @@ describe("decoder.getBridgeData", () => {
     const result = await caller().decoder.getBridgeData();
 
     expect(result.version).toBe("NIST SP 800-53 Rev 5");
+    expect(result.catalogVersion).toBe("5.1");
+    expect(result.releaseDate).toEqual(ACTIVE_VERSION.releaseDate);
     // Two families total
     expect(result.families).toHaveLength(2);
 

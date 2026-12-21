@@ -33,6 +33,7 @@ import { parseAsEnhancement, parseAsItem } from "./filterParams";
 import { partPath } from "./lineage-text";
 import { chipFor } from "./chipFor";
 import { useDialogFocus } from "./useDialogFocus";
+import { ReportIssueLink } from "./ReportIssueLink";
 import { useEscape } from "./useEscape";
 import { useDecoderQuery } from "./useDecoderQuery";
 import { matchingEnhancements } from "./filterPredicate";
@@ -73,6 +74,8 @@ export { InfoToggle, type InfoContent };
 /** Shape returned by getControlById for the base control and each enhancement */
 export interface ControlDetail {
   id: string;
+  /** The control's database row id, e.g. "ctrl_ac-02_01__r520". */
+  rowId?: string | null;
   name: string;
   description: string;
   /** Baselines the control itself belongs to, as the catalog spells them. */
@@ -290,7 +293,7 @@ export function Discussion({
 }) {
   if (!text) return null;
   return (
-    <div className="mt-6">
+    <div className="mt-6" data-report-section={product.discussionHeading}>
       <div className="text-warning mb-2 flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
         <Info size={14} /> {product.discussionHeading}
       </div>
@@ -344,7 +347,11 @@ export function AssessmentProcedures({
     return null;
   }
   return (
-    <div className="mt-6" data-testid="assessment-procedures">
+    <div
+      className="mt-6"
+      data-testid="assessment-procedures"
+      data-report-section="Assessment Procedures"
+    >
       <div className="text-zt mb-2 flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
         <Info size={14} /> Assessment Procedures
       </div>
@@ -787,7 +794,10 @@ export function ZTPane({
         ];
   const designations = designationsInfo(blocks);
   return (
-    <div className="flex-grow space-y-5">
+    <div
+      className="flex-grow space-y-5"
+      data-report-section="Zero Trust mapping"
+    >
       {zt ? (
         <>
           {blocks.length > 1 && <ZTCoverageSummary affinities={blocks} />}
@@ -821,6 +831,7 @@ export function ZTPane({
         // Keyed on the control shown, so a container's open state starts fresh on each tab.
         key={`zt-refs-${detail.id}`}
         links={detail.ztLinks}
+        reportSection="Zero Trust references"
         base={base}
         emptyMessage={product.noZtLinksMessage}
         info={{
@@ -1051,6 +1062,22 @@ export default function ControlModal({
   // On an enhancement's tab each pane also lists its base control's references; on the base
   // tab there is no base list. The copied text inherits through the same rule, in the record.
   const onEnhancement = activeEnhancement !== null;
+
+  // What a suggested correction is about: the tab shown, in this catalog version.
+  const reportContext = {
+    controlId: activeDetail?.id ?? control.id,
+    controlName: activeDetail?.name ?? control.name,
+    oscalId: activeOscalId ?? null,
+    rowId: activeDetail?.rowId ?? null,
+    // A withdrawn control is the first thing the team needs to know about a report on one.
+    status: activeDetail?.catalogStatus === "withdrawn" ? "Withdrawn" : null,
+    catalogVersion: nistVersion ?? product.catalogFallbackLabel,
+    location: `Control modal, ${
+      activeEnhancement
+        ? `${enhancementLabel(activeEnhancement.id)} tab`
+        : "base tab"
+    }`,
+  };
   const withdrawn = activeDetail?.catalogStatus === "withdrawn";
   const withdrawnCount = enhancements.filter(
     (e) => e.catalogStatus === "withdrawn",
@@ -1114,16 +1141,21 @@ export default function ControlModal({
         className="border-border bg-surface relative flex w-full flex-col overflow-hidden rounded-xl border shadow-2xl md:flex-row"
       >
         {/* LEFT PANE: the control */}
-        <div className="border-highlight-edge bg-surface-statement relative w-full overflow-y-auto border-r p-6 md:w-3/5 md:p-8">
+        <div
+          data-report-section={product.controlPaneHeading}
+          className="border-highlight-edge bg-surface-statement relative w-full overflow-y-auto border-r p-6 md:w-3/5 md:p-8"
+        >
           <div className="from-highlight-edge to-highlight absolute top-0 left-0 h-1 w-full bg-gradient-to-r"></div>
 
           <div className="mb-6 flex items-center gap-2">
             <div className="bg-warning-subtle text-warning rounded-lg p-2">
               <FileText size={24} />
             </div>
-            <span className="text-warning text-xs font-bold tracking-widest uppercase">
+            <span className="text-warning text-xs font-bold tracking-widest whitespace-nowrap uppercase">
               {product.controlPaneHeading}
             </span>
+            {/* On screen as the modal opens, beside the control it is about. */}
+            <ReportIssueLink scope={dialogRef} report={reportContext} />
           </div>
 
           <div className="mb-1 flex items-baseline justify-between">
@@ -1363,7 +1395,10 @@ export default function ControlModal({
               onOpenFamily={onOpenFamily}
             />
           ) : (
-            <div className="border-warning-subtle bg-surface-statement-raised text-ink rounded-lg border p-4 text-sm leading-relaxed shadow-sm">
+            <div
+              data-report-section="Statement"
+              className="border-warning-subtle bg-surface-statement-raised text-ink rounded-lg border p-4 text-sm leading-relaxed shadow-sm"
+            >
               {detailLoading ? (
                 <div className="space-y-3">
                   <div className="bg-surface-strong h-4 w-3/4 animate-pulse rounded" />
@@ -1440,7 +1475,10 @@ export default function ControlModal({
         </div>
 
         {/* RIGHT PANE: Zero Trust Guidance */}
-        <div className="bg-surface-zt relative flex w-full flex-col overflow-y-auto p-6 md:w-2/5 md:p-8">
+        <div
+          data-report-section="Zero Trust pane"
+          className="bg-surface-zt relative flex w-full flex-col overflow-y-auto p-6 md:w-2/5 md:p-8"
+        >
           <button
             onClick={onClose}
             aria-label="Close"
@@ -1518,8 +1556,8 @@ export default function ControlModal({
               onClick={handleCopy}
               className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold shadow-md transition-all active:scale-95 ${
                 copied
-                  ? "bg-success text-on-accent shadow-success/30"
-                  : "bg-ink text-on-accent shadow-ink/20 hover:bg-ink/85"
+                  ? "bg-success text-on-accent shadow-scrim/20"
+                  : "bg-ink text-on-accent shadow-scrim/20 hover:bg-ink/85"
               }`}
             >
               {copied ? (

@@ -79,7 +79,7 @@ With nothing new to apply, the last line is `No pending migrations to apply.`
 
 ## 2. Seed the database
 
-The seed task definition runs `app/prisma/seed-ecs.ts` via the `tsx` loader. The seed reads the numbered SQL files from `app/prisma/seed-sql/<catalog>/` (`00` through `20` for `nist-800-53`, 21 files) in order and runs each through the `pg` driver as a single multi-statement query. The catalog is declared by `SEED_CATALOG` or `--catalog`, never inferred.
+The seed task definition runs `app/prisma/seed-ecs.ts` with `node`, which strips its types. The seed reads the numbered SQL files from `app/prisma/seed-sql/<catalog>/` (`00` through `20` for `nist-800-53`, 21 files) in order and runs each through the `pg` driver as a single multi-statement query. The catalog is declared by `SEED_CATALOG` or `--catalog`, never inferred.
 
 **With make:** `AWS_PROFILE=<env-profile> make ecs-run-seed ENV=dev` runs the seed task the same way.
 

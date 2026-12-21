@@ -157,7 +157,7 @@ describe("SI-02: references, an enhancement's own frequency, and what is new", (
     const si02 = await detail("SI-02");
     expect(si02.name).toBe("Flaw Remediation");
     expect(si02.nistLinks).toHaveLength(8);
-    expect(si02.ztLinks).toHaveLength(2);
+    expect(si02.ztLinks).toHaveLength(3);
     expect(si02.frequency.nist).toEqual([]);
   });
 
@@ -168,8 +168,8 @@ describe("SI-02: references, an enhancement's own frequency, and what is new", (
     const base = urls(si02.ztLinks);
     expect(own.size).toBe(3);
     expect([...own].filter((u) => base.has(u))).toHaveLength(1);
-    // So the pane lists four, three chipped: the shared one once, as the enhancement's.
-    expect(own.size + [...base].filter((u) => !own.has(u)).length).toBe(4);
+    // So the pane lists five, three chipped: the shared one once, as the enhancement's.
+    expect(own.size + [...base].filter((u) => !own.has(u)).length).toBe(5);
     expect(two.nistLinks).toEqual([]);
     expect(two.frequency.nist).toHaveLength(1);
   });

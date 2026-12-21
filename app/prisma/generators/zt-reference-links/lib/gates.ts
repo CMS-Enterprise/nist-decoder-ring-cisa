@@ -25,7 +25,7 @@ import type { SourceIssues, SourceRow } from "./sources.js";
  *  without saying why in the commit. The control floor is every control CISA's
  *  mapping covers: each carries at least the maturity model's page for each
  *  function CISA gives it. */
-export const ZT_FLOORS = { rows: 604, controls: 345 } as const;
+export const ZT_FLOORS = { rows: 660, controls: 345 } as const;
 
 const withoutFragment = (url: string): string => url.split("#", 1)[0]!;
 

@@ -28,8 +28,29 @@ APP_CONTAINERS="zt-decoder-ring-app zt-decoder-ring-app-debug"
 # (13000-13019). Anything listening outside them is not ours to report or stop.
 BAND_SPEC="-iTCP:3000-3019 -iTCP:13000-13019"
 
-ROOT=$(git rev-parse --show-toplevel)
-COMMON=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)
+# The root is the folder above this script, so a release extracted without git, or into a folder
+# inside another checkout, reads its own app/.env. git is asked only when ROOT has a .git of its
+# own, since from a release nested in another checkout it would answer for that one; COMMON stays
+# empty without it. In a checkout git's own errors show, such as its refusal of a folder another
+# user owns. CDPATH is cleared so cd prints nothing into ROOT. -ef compares the folders themselves,
+# since on a case-insensitive disk pwd keeps the case the path was typed in and git gives the real one.
+#
+# The script itself, through any symlinks to it, so a link elsewhere still finds this folder. cd -P
+# then resolves a symlinked folder on the way, rather than stepping back out of it.
+src=${BASH_SOURCE[0]}
+while [ -L "$src" ]; do
+  link=$(readlink -- "$src")
+  case "$link" in /*) src=$link ;; *) src=$(dirname -- "$src")/$link ;; esac
+done
+ROOT=$(CDPATH='' cd -P -- "$(dirname -- "$src")/.." && pwd -P)
+COMMON=
+if [ -e "$ROOT/.git" ]; then
+  top=$(git -C "$ROOT" rev-parse --show-toplevel)
+  if [ "$top" -ef "$ROOT" ]; then
+    ROOT=$top
+    COMMON=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)
+  fi
+fi
 
 die() { echo "❌ $*" >&2; exit 1; }
 
@@ -57,10 +78,21 @@ effective_url() {
   fi
 }
 
-# True when a directory belongs to this repository (any of its worktrees).
+# True when a directory belongs to this repository (any of its worktrees). Without git, only
+# ROOT and the folders under it do. Each folder up from the directory is compared with ROOT by
+# -ef, not by name, since on a case-insensitive disk ROOT keeps the case it was typed in while
+# lsof and docker give the disk's own.
 in_repo() {
   local dir=$1 common
   [ -d "$dir" ] || return 1
+  if [ -z "$COMMON" ]; then
+    dir=$(CDPATH='' cd -- "$dir" && pwd -P) || return 1
+    while :; do
+      [ "$dir" -ef "$ROOT" ] && return 0
+      [ "$dir" = / ] && return 1
+      dir=$(dirname -- "$dir")
+    done
+  fi
   common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
   [ "$common" = "$COMMON" ]
 }
@@ -293,6 +325,10 @@ cmd_status() {
   fi
   echo
   echo "Worktrees:"
+  if [ -z "$COMMON" ]; then
+    echo "  (not a git checkout)"
+    return 0
+  fi
   git -C "$ROOT" worktree list --porcelain | awk '/^worktree /{w=$2} /^branch /{b=$2; sub("refs/heads/","",b); print w, b} /^detached/{print w, "(detached)"}' |
     while read -r wt br; do
       local note="" dirty track

@@ -13,7 +13,9 @@ import SearchTypeahead from "./SearchTypeahead";
 import { controlHref } from "./filterParams";
 import { product } from "~/config/product";
 import { appVersion } from "~/config/version";
+import HelpLink from "~/app/_components/help/HelpLink";
 import ThemeToggle from "~/app/_components/theme/ThemeToggle";
+import { releaseDateLabel } from "~/app/_components/release/release-label";
 
 // The export page opens on the diagram's facets and search, carried in the URL.
 const toExport = createSerializer(FILTER_PARSERS);
@@ -110,6 +112,7 @@ export default function DecoderRing({
       <header className="border-border bg-surface border-b px-6 pt-3 pb-3 shadow-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
           <ThemeToggle />
+          <HelpLink search={filterSearch} />
           {headerAccessory}
         </div>
         <div className="mx-auto max-w-6xl text-center">
@@ -132,6 +135,20 @@ export default function DecoderRing({
             <br /> Select a control below to view specific implementation
             guidance.
           </p>
+          {data && (
+            <p className="text-ink-muted mx-auto mt-2 mb-0 text-xs">
+              {data.version}
+              {!data.version.includes(data.catalogVersion) &&
+                ` · catalog version ${data.catalogVersion}`}{" "}
+              · released {releaseDateLabel(data.releaseDate)} ·{" "}
+              <Link
+                href="/changes"
+                className="text-accent font-medium hover:underline"
+              >
+                What changed
+              </Link>
+            </p>
+          )}
         </div>
       </header>
 

@@ -190,6 +190,7 @@ export function WithdrawnNotice({
   return (
     <div
       data-testid="withdrawn-notice"
+      data-report-section="Withdrawn"
       className="border-border-strong bg-surface-canvas text-ink flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-2 text-sm"
     >
       <span className="text-ink-muted inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
@@ -219,7 +220,11 @@ export function IncorporatedControls({
   const incorporated = taken.filter((t) => t.kind === "incorporated-into");
   const moved = taken.filter((t) => t.kind === "moved-to");
   return (
-    <div className="mt-6" data-testid="incorporated-controls">
+    <div
+      className="mt-6"
+      data-testid="incorporated-controls"
+      data-report-section="Withdrawn Controls"
+    >
       <div className="text-ink-muted mb-2 flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
         <History size={14} aria-hidden="true" /> Withdrawn Controls
       </div>

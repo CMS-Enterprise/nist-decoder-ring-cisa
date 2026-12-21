@@ -36,7 +36,7 @@
 
 -- The check that verified these links. The pane dates its references by the oldest check.
 INSERT INTO "DataSource" ("id", "name", "type", "url", "authorityLevel", "lastCrawled", "isActive", "description", "createdById", "createdAt", "updatedAt")
-VALUES ('dsrc_zt-references_cisa', 'cisa zt references', 'zt-reference-links', NULL, 'reference'::"AuthorityLevel", '2026-10-28'::timestamp, true, 'Zero Trust references from CISA publications, maintained by hand in 18-zt-references-cisa.sql and checked with make check-seed-links.', 'system_nist_gov', NOW(), NOW())
+VALUES ('dsrc_zt-references_cisa', 'cisa zt references', 'zt-reference-links', NULL, 'reference'::"AuthorityLevel", '2026-12-08'::timestamp, true, 'Zero Trust references from CISA publications, maintained by hand in 18-zt-references-cisa.sql and checked with make check-seed-links.', 'system_nist_gov', NOW(), NOW())
 ON CONFLICT ("id") DO UPDATE SET "name" = EXCLUDED."name", "lastCrawled" = EXCLUDED."lastCrawled", "description" = EXCLUDED."description", "updatedAt" = NOW();
 
 -- Documents: one entry per address.

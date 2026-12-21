@@ -41,13 +41,35 @@ export const CATALOG_MARKERS = [
 ] as const;
 
 /**
+ * The one place a marker may appear in a committed file: the public repository's own
+ * address. It lives in the `CMS-Enterprise` GitHub organisation, so the issue form readers
+ * report mapping problems to carries "CMS" in its path. Only that repository's address
+ * passes; the term stays banned everywhere else, the organisation's name on its own
+ * included. The exception is for the file sweeps alone (`offendingLines`): the server's
+ * catalog boundary and the checks on rendered text use `CATALOG_VOCABULARY`, which has
+ * none, since nothing the app serves or shows as text needs it.
+ */
+const ALLOWED_AFTER: Partial<Record<(typeof CATALOG_MARKERS)[number], string>> =
+  {
+    CMS: "-Enterprise/nist-decoder-ring-cisa",
+  };
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
  * Word-boundary a term unless it carries punctuation of its own. `cms.gov` is a host, and
  * bounding its right edge would stop it matching inside a URL path; every other term is a
  * word, so "regenerated" must not match ADO and "CMSish" must not match CMS.
  */
-function pattern(term: string): string {
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return /^[\w ]+$/.test(term) ? `\\b${escaped}\\b` : escaped;
+function pattern(
+  term: (typeof CATALOG_MARKERS)[number],
+  withException: boolean,
+): string {
+  const escaped = escape(term);
+  const bounded = /^[\w ]+$/.test(term) ? `\\b${escaped}\\b` : escaped;
+  const allowed = withException ? ALLOWED_AFTER[term] : undefined;
+  // The address must end there: "nist-decoder-ring-cisa-fork" is another repository.
+  return allowed ? `${bounded}(?!${escape(allowed)}(?![\\w-]))` : bounded;
 }
 
 /**
@@ -55,7 +77,13 @@ function pattern(term: string): string {
  * being one when someone writes it uncapitalised.
  */
 export const CATALOG_VOCABULARY = new RegExp(
-  CATALOG_MARKERS.map(pattern).join("|"),
+  CATALOG_MARKERS.map((t) => pattern(t, false)).join("|"),
+  "i",
+);
+
+/** The same terms, letting the public repository's own address through: for committed files. */
+export const SOURCE_VOCABULARY = new RegExp(
+  CATALOG_MARKERS.map((t) => pattern(t, true)).join("|"),
   "i",
 );
 
@@ -69,7 +97,7 @@ export const CATALOG_VOCABULARY = new RegExp(
 export function offendingLines(text: string): string[] {
   const out: string[] = [];
   for (const [i, line] of text.split("\n").entries()) {
-    if (CATALOG_VOCABULARY.test(line)) out.push(`${i + 1}  ${line.trim()}`);
+    if (SOURCE_VOCABULARY.test(line)) out.push(`${i + 1}  ${line.trim()}`);
   }
   return out;
 }

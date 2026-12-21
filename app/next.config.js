@@ -25,6 +25,15 @@ const config = {
   turbopack: {
     root: path.join(__dirname, ".."),
   },
+  // The app serves no image through next/image, so nothing needs Next's optimizer. Images are
+  // served as they are, and the server's trace leaves out sharp and its libvips binaries,
+  // which only the optimizer loads, so the standalone output and the image don't carry them.
+  images: {
+    unoptimized: true,
+  },
+  outputFileTracingExcludes: {
+    "next-server": ["**/node_modules/sharp/**/*", "**/node_modules/@img/**/*"],
+  },
 };
 
 export default config;

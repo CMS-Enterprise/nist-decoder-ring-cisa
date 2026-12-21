@@ -1,2 +1,6 @@
 # Yarn's committed release is minified JavaScript: no text diffs or merges.
 /.yarn/releases/** binary linguist-vendored
+
+# Migrations check out with LF on every system. Prisma records the SHA-256 of each file as it
+# applies it, so a checkout that turns them into CRLF records checksums no other install has.
+/prisma/migrations/**/migration.sql text eol=lf
