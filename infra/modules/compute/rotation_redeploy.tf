@@ -60,7 +60,7 @@ resource "aws_secretsmanager_secret_rotation" "db" {
 module "rotation_redeploy_lambda" {
   count   = var.enable_rotation_auto_redeploy ? 1 : 0
   source  = "terraform-aws-modules/lambda/aws"
-  version = "8.13.3"
+  version = "8.13.4"
 
   function_name = "${var.name_prefix}-${var.environment}-rotation-redeploy"
   description   = "Forces an ECS new-deployment when the RDS master secret rotates so the app re-reads the new password."
